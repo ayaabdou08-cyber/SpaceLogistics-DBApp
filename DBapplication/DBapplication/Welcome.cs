@@ -12,9 +12,11 @@ namespace DBapplication
 {
     public partial class Welcome : Form
     {
+        Controller controllerObj;
         public Welcome()
         {
             InitializeComponent();
+            controllerObj = new Controller();
         }
     }
 }

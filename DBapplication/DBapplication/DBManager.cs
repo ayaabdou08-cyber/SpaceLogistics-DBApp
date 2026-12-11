@@ -10,7 +10,7 @@ namespace DBapplication
 {
     public class DBManager
     {
-        static string DB_Connection_String = System.Configuration.ConfigurationManager.ConnectionStrings["SpaceDB"].ConnectionString;
+        static string DB_Connection_String = @"Data Source=Aya;Initial Catalog=SpaceLogisticsDB;Integrated Security=True;TrustServerCertificate=True";
         SqlConnection myConnection;
 
         public DBManager()
@@ -20,11 +20,13 @@ namespace DBapplication
             {
                 myConnection.Open();
                 Console.WriteLine("The DB connection is opened successfully");
+                MessageBox.Show("The DB connection is opened successfully");
             }
             catch (Exception e)
             {
                 Console.WriteLine("The DB connection is failed");
                 Console.WriteLine(e.ToString());
+                MessageBox.Show("The DB connection is failed");
             }
         }
 
