@@ -10,7 +10,7 @@ namespace DBapplication
 {
     public class DBManager
     {
-        static string DB_Connection_String = @"";
+        static string DB_Connection_String = System.Configuration.ConfigurationManager.ConnectionStrings["SpaceDB"].ConnectionString;
         SqlConnection myConnection;
 
         public DBManager()
