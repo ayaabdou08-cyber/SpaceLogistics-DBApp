@@ -12,7 +12,7 @@ namespace DBapplication
     {
         static string DB_Connection_String = @"Data Source=Aya;Initial Catalog=SpaceLogisticsDB;Integrated Security=True;TrustServerCertificate=True";
         SqlConnection myConnection;
-
+        
         public DBManager()
         {
             myConnection = new SqlConnection(DB_Connection_String);
@@ -28,6 +28,10 @@ namespace DBapplication
                 Console.WriteLine(e.ToString());
                 MessageBox.Show("The DB connection is failed");
             }
+        }
+        public static string getConnectionString()
+        {
+            return DB_Connection_String;
         }
 
         public int ExecuteNonQuery(string query)
