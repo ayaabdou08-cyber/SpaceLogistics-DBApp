@@ -51,6 +51,12 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Controller.cs" />
+    <Compile Include="CrewAssignmentForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="CrewAssignmentForm.Designer.cs">
+      <DependentUpon>CrewAssignmentForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="DBManager.cs" />
     <Compile Include="MissionForm.cs">
       <SubType>Form</SubType>
@@ -66,6 +72,9 @@
     </Compile>
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <EmbeddedResource Include="CrewAssignmentForm.resx">
+      <DependentUpon>CrewAssignmentForm.cs</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="MissionForm.resx">
       <DependentUpon>MissionForm.cs</DependentUpon>
     </EmbeddedResource>
