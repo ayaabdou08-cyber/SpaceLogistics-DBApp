@@ -80,7 +80,7 @@ namespace DBapplication
             selectedMissionID = Convert.ToInt32(
                 dgvAssignments.Rows[e.RowIndex].Cells["Mission_ID"].Value);
 
-            DataTable dt = controllerObj.GetAssignmentByID(selectedAstronautID, selectedMissionID);
+            DataTable dt = controllerObj.GetAssignmentByID(selectedMissionID, selectedAstronautID);
 
             if (dt.Rows.Count == 0)
                 return;
@@ -112,11 +112,11 @@ namespace DBapplication
                 MessageBox.Show("This astronaut is already assigned to this mission.");
                 return;
             }
-            MessageBox.Show("Mission ID: " + missionID + ", Astronaut ID: " + astronautID);
+            
 
             int result = controllerObj.AddAssignment(
-                astronautID,
                 missionID,
+                astronautID,
                 cmbMissionRole.Text,
                 dtpAssignmentDate.Value
             );
@@ -144,8 +144,8 @@ namespace DBapplication
                 return;
 
             int result = controllerObj.UpdateAssignment(
-                selectedAstronautID,
                 selectedMissionID,
+                selectedAstronautID,
                 cmbMissionRole.Text,
                 dtpAssignmentDate.Value
             );
@@ -176,8 +176,8 @@ namespace DBapplication
             if (confirm == DialogResult.Yes)
             {
                 int result = controllerObj.DeleteAssignment(
-                    selectedAstronautID,
-                    selectedMissionID
+                    selectedMissionID,
+                    selectedAstronautID
                 );
 
                 if (result > 0)
