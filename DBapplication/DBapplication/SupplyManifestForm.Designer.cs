@@ -446,6 +446,7 @@
             this.btnClearManifest.TabIndex = 10;
             this.btnClearManifest.Text = "Clear";
             this.btnClearManifest.UseVisualStyleBackColor = false;
+            this.btnClearManifest.Click += new System.EventHandler(this.btnClearManifest_Click);
             // 
             // dgvManifests
             // 

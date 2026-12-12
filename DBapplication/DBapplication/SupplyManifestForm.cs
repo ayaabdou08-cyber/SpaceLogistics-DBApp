@@ -423,5 +423,11 @@ namespace DBapplication
                 }
             }
         }
+
+        private void btnClearManifest_Click(object sender, EventArgs e)
+        {
+            ClearManifestControls();
+            ClearCargoControls();
+        }
     }
 }
