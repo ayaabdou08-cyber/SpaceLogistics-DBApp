@@ -236,6 +236,5 @@ namespace DBapplication
         {
             ResetCargoFilters();
         }
-
     }
 }
