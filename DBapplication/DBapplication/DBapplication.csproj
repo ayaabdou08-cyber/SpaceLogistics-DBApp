@@ -94,11 +94,29 @@
       <DependentUpon>CrewFleetReportsForm.cs</DependentUpon>
     </Compile>
     <Compile Include="DBManager.cs" />
+    <Compile Include="EmergencyProtocolForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="EmergencyProtocolForm.Designer.cs">
+      <DependentUpon>EmergencyProtocolForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="HarvestedResourceForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="HarvestedResourceForm.Designer.cs">
+      <DependentUpon>HarvestedResourceForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="LaunchpadForm.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="LaunchpadForm.Designer.cs">
       <DependentUpon>LaunchpadForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="LifeSupportForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="LifeSupportForm.Designer.cs">
+      <DependentUpon>LifeSupportForm.cs</DependentUpon>
     </Compile>
     <Compile Include="MissionForm.cs">
       <SubType>Form</SubType>
@@ -111,6 +129,30 @@
     </Compile>
     <Compile Include="MissionReportForm.Designer.cs">
       <DependentUpon>MissionReportForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="OutpostForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="OutpostForm.Designer.cs">
+      <DependentUpon>OutpostForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="OutpostMenuForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="OutpostMenuForm.Designer.cs">
+      <DependentUpon>OutpostMenuForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="OutpostReportForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="OutpostReportForm.Designer.cs">
+      <DependentUpon>OutpostReportForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="ReceiveCargoForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="ReceiveCargoForm.Designer.cs">
+      <DependentUpon>ReceiveCargoForm.cs</DependentUpon>
     </Compile>
     <Compile Include="SpacecraftForm.cs">
       <SubType>Form</SubType>

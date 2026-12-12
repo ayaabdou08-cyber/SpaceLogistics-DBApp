@@ -803,6 +803,392 @@ namespace DBapplication
             string query = "SELECT * FROM vw_FleetStatusSummary ORDER BY Asset_Type, Status_Value";
             return dbMan.ExecuteReader(query);
         }
+        // =====================================================================
+        // larin part
+        // =====================================================================
+        private string ToSqlDateTime(DateTime date)
+        {
+            return date.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        // ---------- OUTPOSTS ----------
+        public DataTable GetAllOutposts()
+        {
+            string query = "SELECT * FROM vw_OutpostList ORDER BY Outpost_Name";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetOutpostByID(int outpostID)
+        {
+            string query = "SELECT * FROM vw_OutpostList WHERE Outpost_ID = " + outpostID;
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable SearchOutposts(string name, string status, string facilityType)
+        {
+            string query = "SELECT * FROM vw_OutpostList WHERE Outpost_Name LIKE N'%" + EscapeText(name) + "%'";
+
+            if (!string.IsNullOrWhiteSpace(status))
+                query += " AND Op_Status = '" + EscapeText(status) + "'";
+            if (!string.IsNullOrWhiteSpace(facilityType))
+                query += " AND Facility_Type = '" + EscapeText(facilityType) + "'";
+
+            query += " ORDER BY Outpost_Name";
+            return dbMan.ExecuteReader(query);
+        }
+        public int AddOutpost(string name, string facilityType, string coordinates, int maxCapacity, string status, int bodyID)
+        {
+            string query = "INSERT INTO OUTPOST (Outpost_Name, Facility_Type, Coordinates, Max_Capacity, Op_Status, Body_ID) VALUES (N'" + EscapeText(name) + "', '" + EscapeText(facilityType) + "', '" + EscapeText(coordinates) + "', " + maxCapacity + ", '" + EscapeText(status) + "', " + bodyID + ")";
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public int UpdateOutpost(int outpostID, string name, string facilityType, string coordinates, int maxCapacity, string status, int bodyID)
+        {
+            string query = "UPDATE OUTPOST SET Outpost_Name = N'" + EscapeText(name) + "', Facility_Type = '" + EscapeText(facilityType) + "', Coordinates = '" + EscapeText(coordinates) + "', Max_Capacity = " + maxCapacity + ", Op_Status = '" + EscapeText(status) + "', Body_ID = " + bodyID + " WHERE Outpost_ID = " + outpostID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public int DeleteOutpost(int outpostID)
+        {
+            object used = dbMan.ExecuteScalar("SELECT (SELECT COUNT(*) FROM MISSION WHERE Outpost_ID = " + outpostID + ") + (SELECT COUNT(*) FROM HARVESTED_RESOURCE WHERE Outpost_ID = " + outpostID + ")");
+            if (Convert.ToInt32(used) > 0)
+            {
+                MessageBox.Show("This outpost has missions or recorded resources. Set its status to Decommissioned instead of deleting.");
+                return 0;
+            }
+            // life-support logs and protocol assignments are deleted by the database (ON DELETE CASCADE)
+            string query = "DELETE FROM OUTPOST WHERE Outpost_ID = " + outpostID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public bool IsOutpostNameAvailable(string name, int? outpostID = null)
+        {
+            string query;
+
+            if (outpostID == null)
+            {
+                query = "SELECT COUNT(*) FROM OUTPOST WHERE Outpost_Name = N'" + EscapeText(name) + "'";
+            }
+            else
+            {
+                query = "SELECT COUNT(*) FROM OUTPOST WHERE Outpost_Name = N'" + EscapeText(name) +
+                        "' AND Outpost_ID <> " + outpostID;
+            }
+
+            object result = dbMan.ExecuteScalar(query);
+            int count = Convert.ToInt32(result);
+
+            return count == 0;
+        }
+        public bool IsOutpostDataValid(string name, string facilityType, string coordinates, int maxCapacity, string status, int bodyID)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                MessageBox.Show("Please enter the Outpost Name.");
+                return false;
+            }
+            if (name.Trim().Length > 100)
+            {
+                MessageBox.Show("Outpost name cannot exceed 100 characters.");
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(facilityType))
+            {
+                MessageBox.Show("Please select the Facility Type.");
+                return false;
+            }
+            if (bodyID <= 0)
+            {
+                MessageBox.Show("Please select the Celestial Body.");
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(coordinates))
+            {
+                MessageBox.Show("Please enter the Coordinates.");
+                return false;
+            }
+            if (coordinates.Trim().Length > 60)
+            {
+                MessageBox.Show("Coordinates cannot exceed 60 characters.");
+                return false;
+            }
+            if (maxCapacity <= 0)
+            {
+                MessageBox.Show("Max capacity must be greater than zero.");
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(status))
+            {
+                MessageBox.Show("Please select the Operational Status.");
+                return false;
+            }
+            return true;
+        }
+
+        // ---------- HARVESTED RESOURCES ----------
+        public DataTable GetOutpostOfficers()
+        {
+            string query = "SELECT User_ID, Full_Name FROM vw_OfficerPicker ORDER BY Full_Name";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetAllHarvestedResources()
+        {
+            string query = "SELECT * FROM vw_ResourceLog ORDER BY Collection_Dt DESC";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetHarvestedResourceByID(int resourceID)
+        {
+            string query = "SELECT * FROM vw_ResourceLog WHERE Resource_ID = " + resourceID;
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable SearchHarvestedResources(int outpostID, string resourceType)
+        {
+            string query = "SELECT * FROM vw_ResourceLog WHERE 1 = 1";
+
+            if (outpostID > 0)
+                query += " AND Outpost_ID = " + outpostID;
+            if (!string.IsNullOrWhiteSpace(resourceType))
+                query += " AND Resource_Type = '" + EscapeText(resourceType) + "'";
+
+            query += " ORDER BY Collection_Dt DESC";
+            return dbMan.ExecuteReader(query);
+        }
+        public int AddHarvestedResource(string resourceType, decimal quantity, string unit, string site, DateTime collectedOn, int outpostID, int recordedBy)
+        {
+            string query = "INSERT INTO HARVESTED_RESOURCE (Resource_Type, Quantity, Unit_Measure, Collection_Site, Collection_Dt, Outpost_ID, Recorded_By) VALUES ('" + EscapeText(resourceType) + "', " + ToSqlNumber(quantity) + ", '" + EscapeText(unit) + "', N'" + EscapeText(site) + "', '" + ToSqlDateTime(collectedOn) + "', " + outpostID + ", " + recordedBy + ")";
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public int UpdateHarvestedResource(int resourceID, string resourceType, decimal quantity, string unit, string site, DateTime collectedOn, int outpostID, int recordedBy)
+        {
+            string query = "UPDATE HARVESTED_RESOURCE SET Resource_Type = '" + EscapeText(resourceType) + "', Quantity = " + ToSqlNumber(quantity) + ", Unit_Measure = '" + EscapeText(unit) + "', Collection_Site = N'" + EscapeText(site) + "', Collection_Dt = '" + ToSqlDateTime(collectedOn) + "', Outpost_ID = " + outpostID + ", Recorded_By = " + recordedBy + " WHERE Resource_ID = " + resourceID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public int DeleteHarvestedResource(int resourceID)
+        {
+            string query = "DELETE FROM HARVESTED_RESOURCE WHERE Resource_ID = " + resourceID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public bool IsHarvestedResourceDataValid(int outpostID, string resourceType, decimal quantity, string unit, string site, int recordedBy)
+        {
+            if (outpostID <= 0)
+            {
+                MessageBox.Show("Please select an Outpost.");
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(resourceType))
+            {
+                MessageBox.Show("Please select the Resource Type.");
+                return false;
+            }
+            if (quantity <= 0)
+            {
+                MessageBox.Show("Quantity must be greater than zero.");
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(unit))
+            {
+                MessageBox.Show("Please select the Unit.");
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(site))
+            {
+                MessageBox.Show("Please enter the Collection Site.");
+                return false;
+            }
+            if (site.Trim().Length > 100)
+            {
+                MessageBox.Show("Collection site cannot exceed 100 characters.");
+                return false;
+            }
+            if (recordedBy <= 0)
+            {
+                MessageBox.Show("Please select who recorded the harvest.");
+                return false;
+            }
+
+            object active = dbMan.ExecuteScalar("SELECT COUNT(*) FROM [SYSTEM_USER] WHERE User_ID = " + recordedBy + " AND Account_Status = 'Active'");
+            if (Convert.ToInt32(active) == 0)
+            {
+                MessageBox.Show("The selected officer account is inactive. Please choose an active officer.");
+                return false;
+            }
+            return true;
+        }
+
+        // ---------- RECEIVE INCOMING CARGO (shared with Member 3: MANIFEST_CONTAINS) ----------
+        public DataTable GetIncomingCargo(int outpostID, bool openOnly)
+        {
+            string query = "SELECT * FROM vw_IncomingCargo WHERE Outpost_ID = " + outpostID;
+
+            if (openOnly)
+                query += " AND Required_Qty > Received_Qty";
+
+            query += " ORDER BY Manifest_Code, Item_Name";
+            return dbMan.ExecuteReader(query);
+        }
+        // One transaction: lock the cargo line, check the shipment and the quantity,
+        // add to Received_Qty and set the shipment to 'Partially Received' or 'Delivered'.
+        // If anything is wrong the whole transaction is rolled back and the message is shown.
+        public int ReceiveCargo(int manifestID, int cargoID, int quantity)
+        {
+            string query =
+                "BEGIN TRY " +
+                "BEGIN TRANSACTION; " +
+                "DECLARE @Req INT, @Rec INT, @St VARCHAR(20); " +
+                "SELECT @Req = mc.Required_Qty, @Rec = mc.Received_Qty, @St = sm.Shipment_Status " +
+                "FROM MANIFEST_CONTAINS mc WITH (UPDLOCK, ROWLOCK) " +
+                "JOIN SUPPLY_MANIFEST sm ON sm.Manifest_ID = mc.Manifest_ID " +
+                "WHERE mc.Manifest_ID = " + manifestID + " AND mc.Cargo_ID = " + cargoID + "; " +
+                "IF @Req IS NULL THROW 50001, 'This cargo line was not found.', 1; " +
+                "IF @St NOT IN ('In Transit', 'Partially Received') THROW 50002, 'Cargo can only be received while the shipment is In Transit or Partially Received.', 1; " +
+                "IF " + quantity + " <= 0 OR " + quantity + " > @Req - @Rec THROW 50003, 'The quantity is more than the amount still expected.', 1; " +
+                "UPDATE MANIFEST_CONTAINS SET Received_Qty = Received_Qty + " + quantity + " WHERE Manifest_ID = " + manifestID + " AND Cargo_ID = " + cargoID + "; " +
+                "UPDATE SUPPLY_MANIFEST SET Shipment_Status = CASE WHEN NOT EXISTS (SELECT 1 FROM MANIFEST_CONTAINS WHERE Manifest_ID = " + manifestID + " AND Received_Qty < Required_Qty) THEN 'Delivered' ELSE 'Partially Received' END WHERE Manifest_ID = " + manifestID + "; " +
+                "COMMIT TRANSACTION; " +
+                "END TRY " +
+                "BEGIN CATCH " +
+                "IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION; " +
+                "THROW; " +
+                "END CATCH";
+
+            return dbMan.ExecuteNonQuery(query);
+        }
+
+        // ---------- LIFE SUPPORT ----------
+        // outpostID <= 0 means all outposts
+        public DataTable GetLifeSupportLogs(int outpostID, bool alertsOnly)
+        {
+            string query = "SELECT * FROM vw_LifeSupportLogList WHERE 1 = 1";
+
+            if (outpostID > 0)
+                query += " AND Outpost_ID = " + outpostID;
+            if (alertsOnly)
+                query += " AND Alert_Flag = 1";
+
+            query += " ORDER BY Log_Timestamp DESC, Outpost_Name";
+            return dbMan.ExecuteReader(query);
+        }
+        // Alert_Flag is not sent: the trigger trg_LifeSupportLog_Alert sets it automatically
+        public int AddLifeSupportReading(int outpostID, DateTime readingTime, decimal oxygen, decimal pressure, decimal temperature, decimal water)
+        {
+            string query = "INSERT INTO LIFE_SUPPORT_LOG (Outpost_ID, Log_Timestamp, O2_Level_Pct, Pressure_kPa, Temperature_C, Water_Liters) VALUES (" + outpostID + ", '" + ToSqlDateTime(readingTime) + "', " + ToSqlNumber(oxygen) + ", " + ToSqlNumber(pressure) + ", " + ToSqlNumber(temperature) + ", " + ToSqlNumber(water) + ")";
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public bool GetLifeSupportAlertFlag(int outpostID, DateTime readingTime)
+        {
+            string query = "SELECT COUNT(*) FROM LIFE_SUPPORT_LOG WHERE Outpost_ID = " + outpostID + " AND Log_Timestamp = '" + ToSqlDateTime(readingTime) + "' AND Alert_Flag = 1";
+            object result = dbMan.ExecuteScalar(query);
+            return Convert.ToInt32(result) > 0;
+        }
+        public bool IsLifeSupportDataValid(int outpostID, decimal oxygen, decimal pressure, decimal temperature, decimal water)
+        {
+            if (outpostID <= 0)
+            {
+                MessageBox.Show("Please select an Outpost.");
+                return false;
+            }
+            if (oxygen < 0 || oxygen > 100)
+            {
+                MessageBox.Show("Oxygen level must be between 0 and 100 %.");
+                return false;
+            }
+            if (pressure < 0 || pressure > 200)
+            {
+                MessageBox.Show("Pressure must be between 0 and 200 kPa.");
+                return false;
+            }
+            if (temperature < -100 || temperature > 100)
+            {
+                MessageBox.Show("Temperature must be between -100 and 100 C.");
+                return false;
+            }
+            if (water < 0)
+            {
+                MessageBox.Show("Water cannot be negative.");
+                return false;
+            }
+            return true;
+        }
+
+        // ---------- EMERGENCY PROTOCOLS ----------
+        public DataTable GetProtocolLibrary(string hazard, string severity)
+        {
+            string query = "SELECT * FROM vw_ProtocolList WHERE 1 = 1";
+
+            if (!string.IsNullOrWhiteSpace(hazard))
+                query += " AND Hazard_Cat = '" + EscapeText(hazard) + "'";
+            if (!string.IsNullOrWhiteSpace(severity))
+                query += " AND Severity_Level = '" + EscapeText(severity) + "'";
+
+            query += " ORDER BY Protocol_Code";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetOutpostProtocols(int outpostID)
+        {
+            string query = "SELECT * FROM vw_OutpostProtocols WHERE Outpost_ID = " + outpostID +
+                           " ORDER BY CASE Activation_Status WHEN 'Active' THEN 0 WHEN 'Standby' THEN 1 ELSE 2 END, Protocol_Code";
+            return dbMan.ExecuteReader(query);
+        }
+        public bool IsProtocolAssigned(int outpostID, int protocolID)
+        {
+            string query = "SELECT COUNT(*) FROM APPLIES_TO WHERE Outpost_ID = " + outpostID + " AND Protocol_ID = " + protocolID;
+            object result = dbMan.ExecuteScalar(query);
+            return Convert.ToInt32(result) > 0;
+        }
+        public int AssignProtocolToOutpost(int outpostID, int protocolID)
+        {
+            string query = "INSERT INTO APPLIES_TO (Outpost_ID, Protocol_ID, Activation_Status) VALUES (" + outpostID + ", " + protocolID + ", 'Standby')";
+            return dbMan.ExecuteNonQuery(query);
+        }
+        // status: Standby / Active / Resolved. The trigger trg_Applies_StatusSync updates the outpost status.
+        public int SetProtocolActivation(int outpostID, int protocolID, string status)
+        {
+            string query = "UPDATE APPLIES_TO SET Activation_Status = '" + EscapeText(status) + "' WHERE Outpost_ID = " + outpostID + " AND Protocol_ID = " + protocolID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public int RemoveProtocolFromOutpost(int outpostID, int protocolID)
+        {
+            object status = dbMan.ExecuteScalar("SELECT Activation_Status FROM APPLIES_TO WHERE Outpost_ID = " + outpostID + " AND Protocol_ID = " + protocolID);
+            if (Convert.ToString(status) == "Active")
+            {
+                MessageBox.Show("This protocol is Active. Mark it Resolved or set it to Standby before removing it.");
+                return 0;
+            }
+            string query = "DELETE FROM APPLIES_TO WHERE Outpost_ID = " + outpostID + " AND Protocol_ID = " + protocolID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public string GetOutpostStatus(int outpostID)
+        {
+            object result = dbMan.ExecuteScalar("SELECT Op_Status FROM OUTPOST WHERE Outpost_ID = " + outpostID);
+            return Convert.ToString(result);
+        }
+
+        // ---------- OUTPOST REPORTS ----------
+        public DataTable GetResourceAvailabilityReport()
+        {
+            string query = "SELECT * FROM vw_ResourceAvailability ORDER BY Outpost_Name, Resource_Type";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetResourcesByTypeReport()
+        {
+            string query = "SELECT * FROM vw_ResourceByType ORDER BY Resource_Type";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetSupplyConsumptionReport()
+        {
+            string query = "SELECT * FROM vw_SupplyConsumption ORDER BY Outpost_Name, Item_Name";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetLifeSupportConditionsReport()
+        {
+            string query = "SELECT * FROM vw_LifeSupportLatest ORDER BY Outpost_Name";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetLifeSupportAlertsReport()
+        {
+            string query = "SELECT * FROM vw_LifeSupportAlerts ORDER BY Log_Timestamp DESC, Outpost_Name";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetEmergencyProtocolReport()
+        {
+            string query = "SELECT * FROM vw_OutpostProtocols ORDER BY Outpost_Name, Protocol_Code";
+            return dbMan.ExecuteReader(query);
+        }
     }
 
 }
