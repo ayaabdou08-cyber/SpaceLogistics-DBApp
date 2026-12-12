@@ -295,6 +295,80 @@ namespace DBapplication
 
             return true;
         }
+        public DataTable GetAllCargoItems()
+        {
+            string query = "SELECT Cargo_ID, Item_Name, Category, Unit_Mass_Kg, Storage_Req FROM CARGO_ITEM";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetCargoItemByID(int cargoID)
+        {
+            string query = "SELECT Cargo_ID, Item_Name, Category, Unit_Mass_Kg, Storage_Req FROM CARGO_ITEM WHERE Cargo_ID = " + cargoID;
+            return dbMan.ExecuteReader(query);
+        }
+        public int AddCargoItem(string name, string category, decimal unitMass, string storageReq)
+        {
+            string query = "INSERT INTO CARGO_ITEM (Item_Name, Category, Unit_Mass_Kg, Storage_Req) VALUES ('" +
+                           name + "', '" + category + "', " + unitMass + ", '" + storageReq + "')";
+
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public int UpdateCargoItem(int cargoID, string name, string category, decimal unitMass, string storageReq)
+        {
+            string query = "UPDATE CARGO_ITEM SET Item_Name = '" + name +
+                           "', Category = '" + category +
+                           "', Unit_Mass_Kg = " + unitMass +
+                           ", Storage_Req = '" + storageReq +
+                           "' WHERE Cargo_ID = " + cargoID;
+
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public int DeleteCargoItem(int cargoID)
+        {
+            string query = "DELETE FROM CARGO_ITEM WHERE Cargo_ID = " + cargoID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public bool IsCargoNameAvailable(string name, int? cargoID = null)
+        {
+            string query;
+
+            if (cargoID == null)
+                query = "SELECT COUNT(*) FROM CARGO_ITEM WHERE Item_Name = '" + name + "'";
+            else
+                query = "SELECT COUNT(*) FROM CARGO_ITEM WHERE Item_Name = '" + name +
+                        "' AND Cargo_ID <> " + cargoID;
+
+            int count = Convert.ToInt32(dbMan.ExecuteScalar(query));
+
+            return count == 0;
+        }
+        public bool IsCargoItemDataValid(string name, string category, decimal unitMass, string storageReq)
+        {
+            if (string.IsNullOrWhiteSpace(name) || name.Length > 100)
+                return false;
+
+            if (string.IsNullOrWhiteSpace(category) || category.Length > 40)
+                return false;
+
+            if (unitMass <= 0)
+                return false;
+
+            if (string.IsNullOrWhiteSpace(storageReq))
+                return false;
+
+            string[] validStorage =
+            {
+               "Ambient",
+              "Pressurized",
+              "Refrigerated",
+              "Hazardous"
+            };
+
+            if (!validStorage.Contains(storageReq))
+                return false;
+
+            return true;
+        }
+
         public void TerminateConnection()
         {
             dbMan.CloseConnection();
