@@ -161,6 +161,140 @@ namespace DBapplication
 
             return true;
         }
+        public DataTable GetAllManifests()
+        {
+            string query = "SELECT Manifest_ID,Manifest_Code,Issue_Date,Shipment_Status,Total_Mass_Kg,Mission_Name FROM SUPPLY_MANIFEST,MISSION WHERE SUPPLY_MANIFEST.Mission_ID = MISSION.Mission_ID";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetMissionsForManifest()
+        {
+            string query = "SELECT Mission_ID, Mission_Name FROM MISSION";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetManifestByID(int manifestID)
+        {
+            string query =
+                "SELECT SUPPLY_MANIFEST.Manifest_ID, " +
+                "SUPPLY_MANIFEST.Manifest_Code, " +
+                "SUPPLY_MANIFEST.Mission_ID, " +
+                "MISSION.Mission_Name, " +
+                "SUPPLY_MANIFEST.Issue_Date, " +
+                "SUPPLY_MANIFEST.Shipment_Status, " +
+                "SUPPLY_MANIFEST.Total_Mass_Kg " +
+                "FROM SUPPLY_MANIFEST, MISSION " +
+                "WHERE SUPPLY_MANIFEST.Mission_ID = MISSION.Mission_ID " +
+                "AND SUPPLY_MANIFEST.Manifest_ID = " + manifestID;
+
+            return dbMan.ExecuteReader(query);
+        }
+        public int AddManifest(string manifestCode, DateTime issueDate, string shipmentStatus, int missionID)
+        {
+            string query = "INSERT INTO SUPPLY_MANIFEST (Manifest_Code, Issue_Date, Shipment_Status, Mission_ID) VALUES ('" + manifestCode + "', '" + issueDate.ToString("yyyy-MM-dd") + "', '" + shipmentStatus + "', "+ missionID + ")";
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public int UpdateManifest(int manifestID, string manifestCode, DateTime issueDate, string shipmentStatus, int missionID)
+        {
+            string query = "UPDATE SUPPLY_MANIFEST SET Manifest_Code = '" + manifestCode + "', Issue_Date = '" + issueDate.ToString("yyyy-MM-dd") + "', Shipment_Status = '" + shipmentStatus + "', Mission_ID = " + missionID + " WHERE Manifest_ID = " + manifestID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public int DeleteManifest(int manifestID)
+        {
+            string query = "DELETE FROM SUPPLY_MANIFEST WHERE Manifest_ID = " + manifestID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public DataTable GetManifestCargo(int manifestID)
+        {
+            string query = "SELECT MANIFEST_CONTAINS.Cargo_ID, Item_Name, Required_Qty, Received_Qty FROM MANIFEST_CONTAINS,CARGO_ITEM WHERE MANIFEST_CONTAINS.Cargo_ID = CARGO_ITEM.Cargo_ID AND Manifest_ID = " + manifestID;
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetCargoItemsForManifest()
+        {
+            string query = "SELECT Cargo_ID, Item_Name FROM CARGO_ITEM";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetManifestCargoByID(int manifestID, int cargoID)
+        {
+            string query = "SELECT MANIFEST_CONTAINS.Cargo_ID, Item_Name, Required_Qty, Received_Qty FROM MANIFEST_CONTAINS,CARGO_ITEM WHERE MANIFEST_CONTAINS.Cargo_ID = CARGO_ITEM.Cargo_ID AND Manifest_ID = " + manifestID + " AND MANIFEST_CONTAINS.Cargo_ID = " + cargoID;
+            return dbMan.ExecuteReader(query);
+        }
+        public int AddCargoToManifest(int manifestID, int cargoID, int requiredQty, int receivedQty)
+        {
+            string query = "INSERT INTO MANIFEST_CONTAINS (Manifest_ID, Cargo_ID, Required_Qty, Received_Qty) VALUES (" + manifestID + ", " + cargoID + ", " + requiredQty + ", " + receivedQty + ")";
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public int UpdateManifestCargo(int manifestID, int cargoID, int requiredQty, int receivedQty)
+        {
+            string query = "UPDATE MANIFEST_CONTAINS SET Required_Qty = " + requiredQty + ", Received_Qty = " + receivedQty + " WHERE Manifest_ID = " + manifestID + " AND Cargo_ID = " + cargoID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public int DeleteManifestCargo(int manifestID, int cargoID)
+        {
+            string query = "DELETE FROM MANIFEST_CONTAINS WHERE Manifest_ID = " + manifestID + " AND Cargo_ID = " + cargoID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public bool IsManifestCodeAvailable(string code, int? manifestID = null)
+        {
+            string query;
+
+            if (manifestID == null)
+                query = "SELECT COUNT(*) FROM SUPPLY_MANIFEST WHERE Manifest_Code = '" + code + "'";
+            else
+                query = "SELECT COUNT(*) FROM SUPPLY_MANIFEST WHERE Manifest_Code = '" + code +
+                        "' AND Manifest_ID <> " + manifestID;
+
+            int count = Convert.ToInt32(dbMan.ExecuteScalar(query));
+
+            return count == 0;
+        }
+        public bool IsManifestDataValid(string code, string status, int missionID)
+        {
+            if (string.IsNullOrWhiteSpace(code) || code.Length > 20)
+                return false;
+
+            if (string.IsNullOrWhiteSpace(status))
+                return false;
+
+            if (missionID <= 0)
+                return false;
+
+            string[] validStatuses =
+            {
+              "Pending",
+              "Loaded",
+             "In Transit",
+             "Partially Received",
+             "Delivered"
+            };
+
+            if (!validStatuses.Contains(status))
+                return false;
+
+            return true;
+        }
+        public bool IsCargoInManifest(int manifestID, int cargoID)
+        {
+            string query =
+                "SELECT COUNT(*) FROM MANIFEST_CONTAINS " +
+                "WHERE Manifest_ID = " + manifestID +
+                " AND Cargo_ID = " + cargoID;
+
+            int count = Convert.ToInt32(dbMan.ExecuteScalar(query));
+
+            return count > 0;
+        }
+        public bool IsManifestCargoDataValid(int cargoID, int requiredQty, int receivedQty)
+        {
+            if (cargoID <= 0)
+                return false;
+
+            if (requiredQty <= 0)
+                return false;
+
+            if (receivedQty < 0 || receivedQty > requiredQty)
+                return false;
+
+            return true;
+        }
         public void TerminateConnection()
         {
             dbMan.CloseConnection();

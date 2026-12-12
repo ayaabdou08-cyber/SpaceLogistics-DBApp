@@ -64,6 +64,12 @@
     <Compile Include="MissionForm.Designer.cs">
       <DependentUpon>MissionForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="SupplyManifestForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="SupplyManifestForm.Designer.cs">
+      <DependentUpon>SupplyManifestForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="Welcome.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -88,6 +94,9 @@
       <DependentUpon>Resources.resx</DependentUpon>
       <DesignTime>True</DesignTime>
     </Compile>
+    <EmbeddedResource Include="SupplyManifestForm.resx">
+      <DependentUpon>SupplyManifestForm.cs</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="Welcome.resx">
       <DependentUpon>Welcome.cs</DependentUpon>
     </EmbeddedResource>

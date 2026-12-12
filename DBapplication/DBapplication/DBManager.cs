@@ -53,17 +53,12 @@ namespace DBapplication
             try
             {
                 SqlCommand myCommand = new SqlCommand(query, myConnection);
-                SqlDataReader reader = myCommand.ExecuteReader();
-                if (reader.HasRows)
+
+                using (SqlDataReader reader = myCommand.ExecuteReader())
                 {
                     DataTable dt = new DataTable();
                     dt.Load(reader);
-                    reader.Close();
                     return dt;
-                }
-                else
-                {
-                    return null;
                 }
             }
             catch (Exception ex)
@@ -72,7 +67,6 @@ namespace DBapplication
                 return null;
             }
         }
-
         public object ExecuteScalar(string query)
         {
             try
