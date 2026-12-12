@@ -10,7 +10,7 @@ namespace DBapplication
 {
     public class DBManager
     {
-        static string DB_Connection_String = @"Data Source=LAPTOP-JA9S51LL;Initial Catalog=SpaceLogisticsDB;Integrated Security=True;TrustServerCertificate=True";
+        static string DB_Connection_String = @"Data Source=Aya;Initial Catalog=SpaceLogisticsDB;Integrated Security=True;TrustServerCertificate=True";
         SqlConnection myConnection;
         
         public DBManager()

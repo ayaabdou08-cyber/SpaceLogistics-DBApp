@@ -398,6 +398,127 @@ namespace DBapplication
 
             return dbMan.ExecuteReader(query);
         }
+        public DataTable GetCargoStatistics()
+        {
+            string query =
+                "SELECT " +
+                "(SELECT COUNT(*) FROM CARGO_ITEM) AS Total_Cargo_Types, " +
+                "(SELECT COUNT(*) FROM SUPPLY_MANIFEST) AS Total_Manifests, " +
+                "(SELECT ISNULL(SUM(Required_Qty), 0) FROM MANIFEST_CONTAINS) AS Total_Required_Qty, " +
+                "(SELECT ISNULL(SUM(Received_Qty), 0) FROM MANIFEST_CONTAINS) AS Total_Received_Qty, " +
+                "(SELECT ISNULL(SUM(Total_Mass_Kg), 0) FROM SUPPLY_MANIFEST) AS Total_Cargo_Mass, " +
+                "(SELECT COUNT(*) FROM SUPPLY_MANIFEST WHERE Shipment_Status = 'Pending') AS Pending_Manifests";
+
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetManifestStatusStatistics()
+        {
+            string query =
+                "SELECT Shipment_Status, COUNT(*) AS Manifest_Count " +
+                "FROM SUPPLY_MANIFEST " +
+                "GROUP BY Shipment_Status";
+
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetCargoByCategory()
+        {
+            string query =
+                "SELECT " +
+                "ci.Category, " +
+                "ISNULL(SUM(mc.Required_Qty), 0) AS Total_Required_Qty, " +
+                "ISNULL(SUM(mc.Received_Qty), 0) AS Total_Received_Qty, " +
+                "ISNULL(SUM(mc.Required_Qty * ci.Unit_Mass_Kg), 0) AS Total_Mass_Kg " +
+                "FROM CARGO_ITEM ci " +
+                "LEFT JOIN MANIFEST_CONTAINS mc ON ci.Cargo_ID = mc.Cargo_ID " +
+                "GROUP BY ci.Category " +
+                "ORDER BY ci.Category";
+
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetCargoByStorage()
+        {
+            string query =
+                "SELECT " +
+                "ci.Storage_Req, " +
+                "ISNULL(SUM(mc.Required_Qty), 0) AS Total_Required_Qty, " +
+                "ISNULL(SUM(mc.Received_Qty), 0) AS Total_Received_Qty, " +
+                "ISNULL(SUM(mc.Required_Qty * ci.Unit_Mass_Kg), 0) AS Total_Mass_Kg " +
+                "FROM CARGO_ITEM ci " +
+                "LEFT JOIN MANIFEST_CONTAINS mc ON ci.Cargo_ID = mc.Cargo_ID " +
+                "GROUP BY ci.Storage_Req " +
+                "ORDER BY ci.Storage_Req";
+
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetAllCargoReports()
+        {
+            string query =
+                "SELECT " +
+                "sm.Manifest_ID, " +
+                "sm.Manifest_Code, " +
+                "m.Mission_Code, " +
+                "sm.Shipment_Status, " +
+                "ci.Cargo_ID, " +
+                "ci.Item_Name, " +
+                "ci.Category, " +
+                "ci.Storage_Req, " +
+                "ci.Unit_Mass_Kg, " +
+                "mc.Required_Qty, " +
+                "mc.Received_Qty, " +
+                "(mc.Required_Qty * ci.Unit_Mass_Kg) AS Total_Mass_Kg " +
+                "FROM MANIFEST_CONTAINS mc " +
+                "INNER JOIN SUPPLY_MANIFEST sm ON mc.Manifest_ID = sm.Manifest_ID " +
+                "INNER JOIN CARGO_ITEM ci ON mc.Cargo_ID = ci.Cargo_ID " +
+                "INNER JOIN MISSION m ON sm.Mission_ID = m.Mission_ID " +
+                "ORDER BY sm.Manifest_Code, ci.Item_Name";
+
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetCargoReportsByFilters(
+    string status,
+    string category,
+    string storage)
+        {
+            string query =
+                "SELECT " +
+                "sm.Manifest_ID, " +
+                "sm.Manifest_Code, " +
+                "m.Mission_Code, " +
+                "sm.Shipment_Status, " +
+                "ci.Cargo_ID, " +
+                "ci.Item_Name, " +
+                "ci.Category, " +
+                "ci.Storage_Req, " +
+                "ci.Unit_Mass_Kg, " +
+                "mc.Required_Qty, " +
+                "mc.Received_Qty, " +
+                "(mc.Required_Qty * ci.Unit_Mass_Kg) AS Total_Mass_Kg " +
+                "FROM MANIFEST_CONTAINS mc " +
+                "INNER JOIN SUPPLY_MANIFEST sm ON mc.Manifest_ID = sm.Manifest_ID " +
+                "INNER JOIN CARGO_ITEM ci ON mc.Cargo_ID = ci.Cargo_ID " +
+                "INNER JOIN MISSION m ON sm.Mission_ID = m.Mission_ID " +
+                "WHERE 1=1 ";
+
+            if (status != "All Statuses" && status != "")
+            {
+                query += "AND sm.Shipment_Status = '" + status + "' ";
+            }
+
+            if (category != "All Categories" && category != "")
+            {
+                query += "AND ci.Category = '" + category + "' ";
+            }
+
+            if (storage != "All Storage Requirements" && storage != "")
+            {
+                query += "AND ci.Storage_Req = '" + storage + "' ";
+            }
+
+            query += "ORDER BY sm.Manifest_Code, ci.Item_Name";
+
+            return dbMan.ExecuteReader(query);
+        }
+
         public DataTable GetAllMissionReports()
         {
             string query =

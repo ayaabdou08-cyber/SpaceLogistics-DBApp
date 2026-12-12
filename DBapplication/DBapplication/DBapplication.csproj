@@ -177,6 +177,9 @@
     <EmbeddedResource Include="CargoItemForm.resx">
       <DependentUpon>CargoItemForm.cs</DependentUpon>
     </EmbeddedResource>
+    <EmbeddedResource Include="CargoReportForm.resx">
+      <DependentUpon>CargoReportForm.cs</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="CrewAssignmentForm.resx">
       <DependentUpon>CrewAssignmentForm.cs</DependentUpon>
     </EmbeddedResource>
