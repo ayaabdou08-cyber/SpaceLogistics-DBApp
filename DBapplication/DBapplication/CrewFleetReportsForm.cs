@@ -1,69 +1,108 @@
-// Member 2 reports: astronaut roster (by specialization / experience) and fleet + launchpad status
-// Uses views: vw_AstronautRosterBySpec, vw_AstronautRoster, vw_FleetStatus,
-//             vw_LaunchpadUtilization, vw_FleetStatusSummary
-using System;
+﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
-using static DBapplication.CrewFleetDb;
 
 namespace DBapplication
 {
-    public class CrewFleetReportsForm : Form
+    public partial class CrewFleetReportsForm : Form
     {
-        private readonly TabControl _tabs = new TabControl();
-        private readonly List<DataGridView> _grids = new List<DataGridView>();
-        private readonly List<string> _views = new List<string>();
-        private readonly List<string> _orders = new List<string>();
-        private readonly List<string> _files = new List<string>();
-
+        Controller controllerObj;
         public CrewFleetReportsForm()
         {
-            Text = "Crew and fleet reports";
-            Size = new Size(1150, 650);
-            StartPosition = FormStartPosition.CenterParent;
-
-            FlowLayoutPanel top = new FlowLayoutPanel();
-            top.Dock = DockStyle.Top; top.Height = 44; top.Padding = new Padding(6);
-            top.Controls.Add(CrewFleetUi.Btn("Refresh", LoadAll));
-            top.Controls.Add(CrewFleetUi.Btn("Export this report to CSV", Export));
-
-            _tabs.Dock = DockStyle.Fill;
-            AddTab("Roster by specialization", "vw_AstronautRosterBySpec", "Spec_Title", "Astronaut roster by specialization.csv");
-            AddTab("Roster by experience",     "vw_AstronautExperienceBands", "Spec_Title", "Astronaut roster by experience.csv");
-            AddTab("Astronaut roster",         "vw_AstronautRoster",       "Spec_Title, Years_Experience DESC", "Astronaut roster.csv");
-            AddTab("Fleet status",             "vw_FleetStatus",           "Spacecraft_Name", "Fleet status.csv");
-            AddTab("Launchpad utilization",    "vw_LaunchpadUtilization",  "Pad_Name", "Launchpad utilization.csv");
-            AddTab("Status summary",           "vw_FleetStatusSummary",    "Asset_Type, Status_Value", "Fleet status summary.csv");
-
-            Controls.Add(_tabs);
-            Controls.Add(top);
-            Load += delegate { CrewFleetUi.Try(LoadAll); };
+            InitializeComponent();
+            controllerObj = new Controller();
+            LoadReports();
         }
-
-        private void AddTab(string title, string view, string order, string fileName)
+        private void LoadReports()
         {
-            DataGridView g = CrewFleetUi.Grid();
-            TabPage page = new TabPage(title);
-            page.Controls.Add(g);
-            _tabs.TabPages.Add(page);
-            _grids.Add(g); _views.Add(view); _orders.Add(order); _files.Add(fileName);
+            dgvRosterBySpec.DataSource = controllerObj.GetAstronautRosterBySpecialization();
+            dgvRoster.DataSource = controllerObj.GetAstronautRoster();
+            dgvFleet.DataSource = controllerObj.GetFleetStatus();
+            dgvPads.DataSource = controllerObj.GetLaunchpadUtilization();
+            dgvSummary.DataSource = controllerObj.GetFleetStatusSummary();
+
+            HideIDColumns(dgvRosterBySpec);
+            HideIDColumns(dgvRoster);
+            HideIDColumns(dgvFleet);
+            HideIDColumns(dgvPads);
+            HideIDColumns(dgvSummary);
         }
-
-        private void LoadAll()
+        private void HideIDColumns(DataGridView grid)
         {
-            for (int i = 0; i < _grids.Count; i++)
+            foreach (string idName in new string[] { "Astronaut_ID", "Spacecraft_ID", "Pad_ID", "Spec_ID" })
             {
-                _grids[i].DataSource = View(_views[i], _orders[i]);
-                CrewFleetUi.Hide(_grids[i], "Spec_ID", "Astronaut_ID", "Spacecraft_ID", "Pad_ID");
+                if (grid.Columns.Contains(idName))
+                    grid.Columns[idName].Visible = false;
             }
         }
 
-        private void Export()
+        private void btnRefresh_Click(object sender, EventArgs e)
         {
-            int i = _tabs.SelectedIndex;
-            if (i >= 0) CrewFleetUi.ExportCsv(_grids[i], _files[i]);
+            LoadReports();
+        }
+
+        // Exports the grid of the tab that is currently open to a CSV file
+        private void btnExport_Click(object sender, EventArgs e)
+        {
+            DataGridView grid = null;
+
+            switch (tabReports.SelectedIndex)
+            {
+                case 0: grid = dgvRosterBySpec; break;
+                case 1: grid = dgvRoster; break;
+                case 2: grid = dgvFleet; break;
+                case 3: grid = dgvPads; break;
+                case 4: grid = dgvSummary; break;
+            }
+
+            if (grid == null || grid.Rows.Count == 0)
+            {
+                MessageBox.Show("There is nothing to export.");
+                return;
+            }
+
+            SaveFileDialog dialog = new SaveFileDialog();
+            dialog.Filter = "CSV file (*.csv)|*.csv";
+            dialog.FileName = "Report_" + DateTime.Today.ToString("yyyy-MM-dd") + ".csv";
+
+            if (dialog.ShowDialog() != DialogResult.OK)
+                return;
+
+            StringBuilder sb = new StringBuilder();
+
+            List<string> headers = new List<string>();
+            foreach (DataGridViewColumn col in grid.Columns)
+            {
+                if (col.Visible)
+                    headers.Add(CsvCell(col.HeaderText));
+            }
+            sb.AppendLine(string.Join(",", headers));
+
+            foreach (DataGridViewRow row in grid.Rows)
+            {
+                List<string> cells = new List<string>();
+                foreach (DataGridViewColumn col in grid.Columns)
+                {
+                    if (col.Visible)
+                        cells.Add(CsvCell(Convert.ToString(row.Cells[col.Index].Value)));
+                }
+                sb.AppendLine(string.Join(",", cells));
+            }
+
+            File.WriteAllText(dialog.FileName, sb.ToString(), Encoding.UTF8);
+            MessageBox.Show("Report exported successfully.");
+        }
+
+        private string CsvCell(string text)
+        {
+            return "\"" + (text ?? "").Replace("\"", "\"\"") + "\"";
         }
     }
 }

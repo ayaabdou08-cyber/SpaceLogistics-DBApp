@@ -50,11 +50,17 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="AstronautForm %281%29.cs">
+    <Compile Include="AstronautForm.cs">
       <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="AstronautForm.Designer.cs">
+      <DependentUpon>AstronautForm.cs</DependentUpon>
     </Compile>
     <Compile Include="AvailabilityForm.cs">
       <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="AvailabilityForm.Designer.cs">
+      <DependentUpon>AvailabilityForm.cs</DependentUpon>
     </Compile>
     <Compile Include="CargoItemForm.cs">
       <SubType>Form</SubType>
@@ -75,16 +81,24 @@
     <Compile Include="CrewAssignmentForm.Designer.cs">
       <DependentUpon>CrewAssignmentForm.cs</DependentUpon>
     </Compile>
-    <Compile Include="CrewFleetHelpers.cs" />
     <Compile Include="CrewFleetMenuForm.cs">
       <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="CrewFleetMenuForm.Designer.cs">
+      <DependentUpon>CrewFleetMenuForm.cs</DependentUpon>
     </Compile>
     <Compile Include="CrewFleetReportsForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="CrewFleetReportsForm.Designer.cs">
+      <DependentUpon>CrewFleetReportsForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="DBManager.cs" />
     <Compile Include="LaunchpadForm.cs">
       <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="LaunchpadForm.Designer.cs">
+      <DependentUpon>LaunchpadForm.cs</DependentUpon>
     </Compile>
     <Compile Include="MissionForm.cs">
       <SubType>Form</SubType>
@@ -100,6 +114,9 @@
     </Compile>
     <Compile Include="SpacecraftForm.cs">
       <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="SpacecraftForm.Designer.cs">
+      <DependentUpon>SpacecraftForm.cs</DependentUpon>
     </Compile>
     <Compile Include="SupplyManifestForm.cs">
       <SubType>Form</SubType>

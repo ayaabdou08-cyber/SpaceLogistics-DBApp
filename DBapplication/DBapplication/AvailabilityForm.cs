@@ -1,162 +1,133 @@
-// Availability checker for astronauts, spacecraft and launchpads (Member 2)
-// Uses: vw_SpecializationList, sp_AvailableAstronauts, sp_AvailableSpacecraft, sp_AvailableLaunchpads
-// Member 3 can open it from the scheduling form:
-//     new AvailabilityForm(plannedLaunch, plannedReturn, currentMissionIdOrNull).ShowDialog();
-using System;
+﻿using System;
+using System.Collections.Generic;
+using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
-using static DBapplication.CrewFleetDb;
 
 namespace DBapplication
 {
-    public class AvailabilityForm : Form
+    public partial class AvailabilityForm : Form
     {
-        private readonly int? _excludeMission;
-        private readonly DateTimePicker _start = new DateTimePicker();
-        private readonly DateTimePicker _end = new DateTimePicker();
-        private readonly CheckBox _only = new CheckBox();
-        private readonly Label _summary = new Label();
+        Controller controllerObj;
+        private int excludeMissionID = -1;
 
-        private readonly DataGridView _gAst = CrewFleetUi.Grid();
-        private readonly DataGridView _gSc = CrewFleetUi.Grid();
-        private readonly DataGridView _gPad = CrewFleetUi.Grid();
-
-        private readonly ComboBox _spec = new ComboBox();
-        private readonly NumericUpDown _minCrew = CrewFleetUi.Num(0, 100, 0);
-        private readonly NumericUpDown _minCargo = CrewFleetUi.Num(0, 1000000, 0);
-        private readonly ComboBox _minPayload = CrewFleetUi.Combo("(Any)", "Light", "Medium", "Heavy", "Super Heavy");
-
-        public AvailabilityForm() : this(null, null, null) { }
-
-        /// <param name="start">mission start (null = today)</param>
-        /// <param name="end">mission end (null = start + 30 days)</param>
-        /// <param name="excludeMission">when editing a mission, so it does not conflict with itself</param>
-        public AvailabilityForm(DateTime? start, DateTime? end, int? excludeMission)
+        public AvailabilityForm()
         {
-            _excludeMission = excludeMission;
-            Text = "Availability checker";
-            Size = new Size(1100, 650);
-            StartPosition = FormStartPosition.CenterParent;
+            InitializeComponent();
+            controllerObj = new Controller();
+            LoadComboBoxes();
+            dtpStart.Value = DateTime.Today.AddDays(7);
+            dtpEnd.Value = DateTime.Today.AddDays(37);
+        }
+        // Optional: open the checker already filled with a mission's dates (used by Member 3's scheduling form)
+        public AvailabilityForm(DateTime start, DateTime end, int missionID) : this()
+        {
+            dtpStart.Value = start;
+            dtpEnd.Value = end;
+            excludeMissionID = missionID;
+            btnCheck_Click(null, null);
+        }
+        private void LoadComboBoxes()
+        {
+            cmbFilterSpecialization.DataSource = controllerObj.GetSpecializations();
+            cmbFilterSpecialization.DisplayMember = "Spec_Title";
+            cmbFilterSpecialization.ValueMember = "Spec_ID";
+            cmbFilterSpecialization.SelectedIndex = -1;
 
-            _start.Format = DateTimePickerFormat.Short;
-            _end.Format = DateTimePickerFormat.Short;
-            _start.Value = start.HasValue ? start.Value.Date : DateTime.Today;
-            _end.Value = end.HasValue ? end.Value.Date : _start.Value.AddDays(30);
-            _only.Text = "Show only available";
-            _only.AutoSize = true;
-            _only.Margin = new Padding(12, 8, 3, 3);
-            _summary.AutoSize = true;
-            _summary.Margin = new Padding(12, 8, 3, 3);
-
-            FlowLayoutPanel top = new FlowLayoutPanel();
-            top.Dock = DockStyle.Top; top.Height = 48; top.Padding = new Padding(6); top.WrapContents = false;
-            top.Controls.Add(CrewFleetUi.Lbl("From"));  top.Controls.Add(_start);
-            top.Controls.Add(CrewFleetUi.Lbl("To"));    top.Controls.Add(_end);
-            top.Controls.Add(_only);
-            top.Controls.Add(CrewFleetUi.Btn("Check availability", Check));
-            top.Controls.Add(_summary);
-
-            TabControl tabs = new TabControl();
-            tabs.Dock = DockStyle.Fill;
-            tabs.TabPages.Add(MakeTab("Astronauts", _gAst,
-                CrewFleetUi.Lbl("Specialization"), _spec));
-            tabs.TabPages.Add(MakeTab("Spacecraft", _gSc,
-                CrewFleetUi.Lbl("Min. crew seats"), _minCrew, CrewFleetUi.Lbl("Min. cargo (kg)"), _minCargo));
-            tabs.TabPages.Add(MakeTab("Launchpads", _gPad,
-                CrewFleetUi.Lbl("Min. payload class"), _minPayload));
-
-            Label legend = new Label();
-            legend.Text = "Green = available for these dates     Red = not available (reason shown)";
-            legend.Dock = DockStyle.Bottom; legend.Padding = new Padding(8, 4, 0, 4); legend.AutoSize = false; legend.Height = 26;
-
-            Controls.Add(tabs);
-            Controls.Add(legend);
-            Controls.Add(top);
-
-            _gAst.DataBindingComplete += delegate { Colour(_gAst); };
-            _gSc.DataBindingComplete += delegate { Colour(_gSc); };
-            _gPad.DataBindingComplete += delegate { Colour(_gPad); };
-
-            Load += delegate
+            cmbFilterPayload.Items.Clear();
+            cmbFilterPayload.Items.AddRange(new string[]
             {
-                CrewFleetUi.Try(delegate
-                {
-                    CrewFleetUi.Bind(_spec, View("vw_SpecializationList", "Spec_Title"), "Spec_Title", "Spec_ID", "(All specializations)");
-                    Check();
-                });
-            };
+        "Light",
+        "Medium",
+        "Heavy",
+        "Super Heavy"
+            });
+            cmbFilterPayload.SelectedIndex = -1;
+
+            nudMinCrew.Minimum = 0;
+            nudMinCrew.Maximum = 100;
+            nudMinCargo.Minimum = 0;
+            nudMinCargo.Maximum = 1000000;
+            nudMinCargo.ThousandsSeparator = true;
         }
 
-        private static TabPage MakeTab(string title, DataGridView grid, params Control[] filters)
+        private void btnCheck_Click(object sender, EventArgs e)
         {
-            TabPage page = new TabPage(title);
-            FlowLayoutPanel f = new FlowLayoutPanel();
-            f.Dock = DockStyle.Top; f.Height = 40; f.Padding = new Padding(4); f.WrapContents = false;
-            foreach (Control c in filters) f.Controls.Add(c);
-            page.Controls.Add(grid);     // Fill control first
-            page.Controls.Add(f);
-            return page;
-        }
-
-        private void Check()
-        {
-            if (_end.Value.Date < _start.Value.Date)
+            if (dtpEnd.Value.Date < dtpStart.Value.Date)
             {
-                MessageBox.Show("The end date cannot be before the start date.", "Check dates",
-                                MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("The end date must be on or after the start date.");
                 return;
             }
-            DateTime s = _start.Value.Date, e = _end.Value.Date;
 
-            DataTable ast = Proc("sp_AvailableAstronauts",
-                P("@Start", s), P("@End", e),
-                P("@Spec_ID", CrewFleetUi.IntOrNull(_spec.SelectedValue)),
-                P("@ExcludeMission", _excludeMission),
-                P("@OnlyAvailable", _only.Checked));
+            DateTime start = dtpStart.Value.Date;
+            DateTime end = dtpEnd.Value.Date;
+            bool onlyAvailable = chkOnlyAvailable.Checked;
 
-            DataTable sc = Proc("sp_AvailableSpacecraft",
-                P("@Start", s), P("@End", e),
-                P("@Min_Crew", _minCrew.Value > 0 ? (object)(int)_minCrew.Value : null),
-                P("@Min_Cargo_Kg", _minCargo.Value > 0 ? (object)_minCargo.Value : null),
-                P("@ExcludeMission", _excludeMission),
-                P("@OnlyAvailable", _only.Checked));
+            int specID = cmbFilterSpecialization.SelectedIndex == -1 ? 0 : Convert.ToInt32(cmbFilterSpecialization.SelectedValue);
+            string payload = cmbFilterPayload.SelectedIndex == -1 ? "" : cmbFilterPayload.Text;
 
-            DataTable pad = Proc("sp_AvailableLaunchpads",
-                P("@Start", s), P("@End", e),
-                P("@Min_Payload_Cls", _minPayload.SelectedIndex == 0 ? null : _minPayload.SelectedItem.ToString()),
-                P("@ExcludeMission", _excludeMission),
-                P("@OnlyAvailable", _only.Checked));
+            dgvAstronauts.DataSource = controllerObj.GetAvailableAstronauts(start, end, specID, excludeMissionID, onlyAvailable);
+            dgvSpacecraft.DataSource = controllerObj.GetAvailableSpacecraft(start, end, Convert.ToInt32(nudMinCrew.Value), nudMinCargo.Value, excludeMissionID, onlyAvailable);
+            dgvLaunchpads.DataSource = controllerObj.GetAvailableLaunchpads(start, end, payload, excludeMissionID, onlyAvailable);
 
-            _gAst.DataSource = ast;
-            CrewFleetUi.Hide(_gAst, "Astronaut_ID", "Spec_ID", "Is_Available");
-            _gSc.DataSource = sc;
-            CrewFleetUi.Hide(_gSc, "Spacecraft_ID", "Is_Available");
-            _gPad.DataSource = pad;
-            CrewFleetUi.Hide(_gPad, "Pad_ID", "Is_Available");
-
-            _summary.Text = string.Format("Free: {0} astronauts, {1} spacecraft, {2} launchpads",
-                CountFree(ast), CountFree(sc), CountFree(pad));
+            lblSummary.Text = "Free for " + start.ToString("yyyy-MM-dd") + " to " + end.ToString("yyyy-MM-dd") + ":   "
+                + CountFree(dgvAstronauts) + " astronauts   |   "
+                + CountFree(dgvSpacecraft) + " spacecraft   |   "
+                + CountFree(dgvLaunchpads) + " launchpads";
         }
 
-        private static int CountFree(DataTable t)
+        private int CountFree(DataGridView grid)
         {
-            int n = 0;
-            foreach (DataRow r in t.Rows)
-                if (Convert.ToBoolean(r["Is_Available"])) n++;
-            return n;
-        }
+            DataTable dt = grid.DataSource as DataTable;
+            if (dt == null || !dt.Columns.Contains("Is_Available"))
+                return 0;
 
-        private static void Colour(DataGridView g)
-        {
-            foreach (DataGridViewRow row in g.Rows)
+            int count = 0;
+            foreach (DataRow row in dt.Rows)
             {
-                DataRowView v = row.DataBoundItem as DataRowView;
-                if (v == null) continue;
-                bool ok = Convert.ToBoolean(v["Is_Available"]);
-                row.DefaultCellStyle.BackColor = ok ? Color.FromArgb(220, 245, 220) : Color.FromArgb(250, 225, 225);
-                row.DefaultCellStyle.ForeColor = Color.Black;
+                if (Convert.ToInt32(row["Is_Available"]) == 1)
+                    count++;
             }
+            return count;
+        }
+
+        // Colour the rows: green = free, red = busy / not usable, and hide helper columns
+        private void ColourRows(DataGridView grid)
+        {
+            if (grid.Columns.Contains("Is_Available"))
+                grid.Columns["Is_Available"].Visible = false;
+
+            foreach (string idName in new string[] { "Astronaut_ID", "Spacecraft_ID", "Pad_ID", "Spec_ID" })
+            {
+                if (grid.Columns.Contains(idName))
+                    grid.Columns[idName].Visible = false;
+            }
+
+            foreach (DataGridViewRow row in grid.Rows)
+            {
+                if (row.Cells["Is_Available"].Value == null || row.Cells["Is_Available"].Value == DBNull.Value)
+                    continue;
+
+                bool free = Convert.ToInt32(row.Cells["Is_Available"].Value) == 1;
+                row.DefaultCellStyle.BackColor = free ? Color.FromArgb(220, 245, 220) : Color.FromArgb(250, 220, 220);
+            }
+        }
+
+        private void dgvAstronauts_DataBindingComplete(object sender, DataGridViewBindingCompleteEventArgs e)
+        {
+            ColourRows(dgvAstronauts);
+        }
+        private void dgvSpacecraft_DataBindingComplete(object sender, DataGridViewBindingCompleteEventArgs e)
+        {
+            ColourRows(dgvSpacecraft);
+        }
+        private void dgvLaunchpads_DataBindingComplete(object sender, DataGridViewBindingCompleteEventArgs e)
+        {
+            ColourRows(dgvLaunchpads);
         }
     }
 }
