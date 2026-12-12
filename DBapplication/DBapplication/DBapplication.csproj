@@ -56,6 +56,12 @@
     <Compile Include="CargoItemForm.Designer.cs">
       <DependentUpon>CargoItemForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="CargoReportForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="CargoReportForm.Designer.cs">
+      <DependentUpon>CargoReportForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="Controller.cs" />
     <Compile Include="CrewAssignmentForm.cs">
       <SubType>Form</SubType>
