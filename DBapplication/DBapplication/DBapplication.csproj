@@ -50,6 +50,12 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="AstronautForm %281%29.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="AvailabilityForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="CargoItemForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -69,7 +75,17 @@
     <Compile Include="CrewAssignmentForm.Designer.cs">
       <DependentUpon>CrewAssignmentForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="CrewFleetHelpers.cs" />
+    <Compile Include="CrewFleetMenuForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="CrewFleetReportsForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="DBManager.cs" />
+    <Compile Include="LaunchpadForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="MissionForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -81,6 +97,9 @@
     </Compile>
     <Compile Include="MissionReportForm.Designer.cs">
       <DependentUpon>MissionReportForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="SpacecraftForm.cs">
+      <SubType>Form</SubType>
     </Compile>
     <Compile Include="SupplyManifestForm.cs">
       <SubType>Form</SubType>
