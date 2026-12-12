@@ -70,6 +70,12 @@
     <Compile Include="MissionForm.Designer.cs">
       <DependentUpon>MissionForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="MissionReportForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="MissionReportForm.Designer.cs">
+      <DependentUpon>MissionReportForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="SupplyManifestForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -92,6 +98,9 @@
     </EmbeddedResource>
     <EmbeddedResource Include="MissionForm.resx">
       <DependentUpon>MissionForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="MissionReportForm.resx">
+      <DependentUpon>MissionReportForm.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Properties\Resources.resx">
       <Generator>ResXFileCodeGenerator</Generator>

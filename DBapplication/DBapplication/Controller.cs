@@ -217,6 +217,21 @@ namespace DBapplication
             string query = "SELECT MANIFEST_CONTAINS.Cargo_ID, Item_Name, Required_Qty, Received_Qty FROM MANIFEST_CONTAINS,CARGO_ITEM WHERE MANIFEST_CONTAINS.Cargo_ID = CARGO_ITEM.Cargo_ID AND Manifest_ID = " + manifestID + " AND MANIFEST_CONTAINS.Cargo_ID = " + cargoID;
             return dbMan.ExecuteReader(query);
         }
+        public DataTable GetMissionCrewReport(int missionID)
+        {
+            string query =
+                "SELECT " +
+                "a.Astronaut_ID, " +
+                "CONCAT(a.Fname, ' ', ISNULL(a.Minit + ' ', ''), a.Lname) AS Astronaut_Name, " +
+                "at.Mission_Role, " +
+                "at.Assignment_Date " +
+                "FROM ASSIGNED_TO at " +
+                "INNER JOIN ASTRONAUT a ON at.Astronaut_ID = a.Astronaut_ID " +
+                "WHERE at.Mission_ID = " + missionID + " " +
+                "ORDER BY a.Lname, a.Fname";
+
+            return dbMan.ExecuteReader(query);
+        }
         public int AddCargoToManifest(int manifestID, int cargoID, int requiredQty, int receivedQty)
         {
             string query = "INSERT INTO MANIFEST_CONTAINS (Manifest_ID, Cargo_ID, Required_Qty, Received_Qty) VALUES (" + manifestID + ", " + cargoID + ", " + requiredQty + ", " + receivedQty + ")";
@@ -368,11 +383,82 @@ namespace DBapplication
 
             return true;
         }
-
-        public void TerminateConnection()
+        
+        public DataTable GetMissionStatistics()
         {
-            dbMan.CloseConnection();
+            string query =
+                "SELECT " +
+                "COUNT(*) AS Total_Missions, " +
+                "SUM(CASE WHEN Mission_Status = 'Planned' THEN 1 ELSE 0 END) AS Planned_Missions, " +
+                "SUM(CASE WHEN Mission_Status = 'Scheduled' THEN 1 ELSE 0 END) AS Scheduled_Missions, " +
+                "SUM(CASE WHEN Mission_Status = 'In Progress' THEN 1 ELSE 0 END) AS InProgress_Missions, " +
+                "SUM(CASE WHEN Mission_Status = 'Completed' THEN 1 ELSE 0 END) AS Completed_Missions, " +
+                "SUM(CASE WHEN Mission_Status = 'Cancelled' THEN 1 ELSE 0 END) AS Cancelled_Missions " +
+                "FROM MISSION";
+
+            return dbMan.ExecuteReader(query);
         }
-      
+        public DataTable GetAllMissionReports()
+        {
+            string query =
+                "SELECT * FROM vw_MissionReport " +
+                "ORDER BY Planned_Launch DESC";
+
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetMissionsByStatus()
+        {
+            string query =
+                "SELECT Mission_Status, Mission_Count " +
+                "FROM vw_MissionsByStatus " +
+                "ORDER BY Mission_Status";
+
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable SearchMissionReports(string searchText)
+        {
+            string query =
+                "SELECT * FROM vw_MissionReport " +
+                "WHERE Mission_Code LIKE '%" + searchText + "%' " +
+                "OR Mission_Name LIKE N'%" + searchText + "%' " +
+                "ORDER BY Planned_Launch DESC";
+
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetMissionReportsByFilters(
+    string status,
+    string classification,
+    DateTime? fromDate,
+    DateTime? toDate)
+        {
+            string query =
+                "SELECT * FROM vw_MissionReport WHERE 1=1 ";
+
+            if (status != "All Statuses" && status != "")
+            {
+                query += "AND Mission_Status = '" + status + "' ";
+            }
+
+            if (classification != "All Classifications" && classification != "")
+            {
+                query += "AND Classification = '" + classification + "' ";
+            }
+
+            if (fromDate.HasValue)
+            {
+                query += "AND Planned_Launch >= CONVERT(DATE, '" +
+                         fromDate.Value.ToString("yyyyMMdd") + "', 112) ";
+            }
+
+            if (toDate.HasValue)
+            {
+                query += "AND Planned_Launch < DATEADD(DAY, 1, CONVERT(DATE, '" +
+                         toDate.Value.ToString("yyyyMMdd") + "', 112)) ";
+            }
+
+            query += "ORDER BY Planned_Launch DESC";
+
+            return dbMan.ExecuteReader(query);
+        }
     }
 }
