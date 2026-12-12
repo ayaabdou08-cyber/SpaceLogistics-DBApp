@@ -22,12 +22,12 @@ namespace DBapplication
         }
         public DataTable GetLaunchpads()
         {
-            string query= "SELECT Pad_ID,Pad_Name FROM LAUNCHPAD";
+            string query = "SELECT Pad_ID,Pad_Name FROM LAUNCHPAD";
             return dbMan.ExecuteReader(query);
         }
         public DataTable GetCelestialBodies()
         {
-            string query= "SELECT Body_ID,Body_Name FROM CELESTIAL_BODY";
+            string query = "SELECT Body_ID,Body_Name FROM CELESTIAL_BODY";
             return dbMan.ExecuteReader(query);
         }
         public DataTable GetPlanners()
@@ -37,7 +37,7 @@ namespace DBapplication
         }
         public DataTable GetOutposts()
         {
-            string query= "SELECT Outpost_ID,Outpost_Name FROM OUTPOST";
+            string query = "SELECT Outpost_ID,Outpost_Name FROM OUTPOST";
             return dbMan.ExecuteReader(query);
         }
         public DataTable GetMissions()
@@ -97,7 +97,7 @@ namespace DBapplication
         }
         public DataTable GetAstronautForAssignment()
         {
-            string query = "SELECT Astronaut_ID, Fname + ' '+Minit+ ' ' + Lname AS Astronaut_Name FROM ASTRONAUT";
+            string query = "SELECT Astronaut_ID, Fname + ' ' + ISNULL(Minit + ' ', '') + Lname AS Astronaut_Name FROM ASTRONAUT";
             return dbMan.ExecuteReader(query);
         }
         public DataTable GetAssignmentByID(int missionID, int astronautID)
@@ -189,7 +189,7 @@ namespace DBapplication
         }
         public int AddManifest(string manifestCode, DateTime issueDate, string shipmentStatus, int missionID)
         {
-            string query = "INSERT INTO SUPPLY_MANIFEST (Manifest_Code, Issue_Date, Shipment_Status, Mission_ID) VALUES ('" + manifestCode + "', '" + issueDate.ToString("yyyy-MM-dd") + "', '" + shipmentStatus + "', "+ missionID + ")";
+            string query = "INSERT INTO SUPPLY_MANIFEST (Manifest_Code, Issue_Date, Shipment_Status, Mission_ID) VALUES ('" + manifestCode + "', '" + issueDate.ToString("yyyy-MM-dd") + "', '" + shipmentStatus + "', " + missionID + ")";
             return dbMan.ExecuteNonQuery(query);
         }
         public int UpdateManifest(int manifestID, string manifestCode, DateTime issueDate, string shipmentStatus, int missionID)
@@ -383,7 +383,7 @@ namespace DBapplication
 
             return true;
         }
-        
+
         public DataTable GetMissionStatistics()
         {
             string query =
@@ -629,20 +629,72 @@ namespace DBapplication
             query += " ORDER BY Full_Name";
             return dbMan.ExecuteReader(query);
         }
-        // Add and Update both use the stored procedure sp_SaveAstronaut, which saves the
-        // astronaut AND the qualifications inside one transaction (all or nothing).
+        // Add and Update both save the astronaut AND the qualifications in ONE transaction
+        // (all or nothing). Plain SQL, no stored procedure.
         private int SaveAstronaut(int astronautID, string fname, string minit, string lname, DateTime dob, string nationality, int experience, string status, int specID, string qualifications)
         {
-            string query = "EXEC sp_SaveAstronaut @Astronaut_ID = " + (astronautID > 0 ? astronautID.ToString() : "NULL")
-                + ", @Fname = N'" + EscapeText(fname) + "'"
-                + ", @Minit = " + (string.IsNullOrWhiteSpace(minit) ? "NULL" : "'" + EscapeText(minit.Trim()) + "'")
-                + ", @Lname = N'" + EscapeText(lname) + "'"
-                + ", @DOB = '" + ToSqlDate(dob) + "'"
-                + ", @Nationality = '" + EscapeText(nationality) + "'"
-                + ", @Years_Experience = " + experience
-                + ", @Availability_Status = '" + EscapeText(status) + "'"
-                + ", @Spec_ID = " + specID
-                + ", @Qualifications = N'" + EscapeText(qualifications) + "'";
+            // ----- checks that are easier in C# -----
+            int age = DateTime.Today.Year - dob.Year;
+            if (dob.Date > DateTime.Today.AddYears(-age))
+                age--;
+            if (age < 21)
+            {
+                MessageBox.Show("An astronaut must be at least 21 years old.");
+                return 0;
+            }
+            if (experience < 0 || experience > age - 18)
+            {
+                MessageBox.Show("Years of experience is not possible for this age.");
+                return 0;
+            }
+
+            // qualifications are typed as: EVA Certified; PhD Physics
+            System.Collections.Generic.List<string> quals = new System.Collections.Generic.List<string>();
+            foreach (string part in (qualifications ?? "").Split(';'))
+            {
+                string q = part.Trim();
+                if (q == "")
+                    continue;
+                if (q.Length > 80)
+                {
+                    MessageBox.Show("Each qualification must be 80 characters or less.");
+                    return 0;
+                }
+                bool exists = false;
+                foreach (string old in quals)
+                {
+                    if (string.Equals(old, q, StringComparison.OrdinalIgnoreCase))
+                        exists = true;
+                }
+                if (!exists)
+                    quals.Add(q);
+            }
+
+            string middle = string.IsNullOrWhiteSpace(minit) ? "NULL" : "'" + EscapeText(minit.Trim().Substring(0, 1)) + "'";
+
+            string query = "SET XACT_ABORT ON; BEGIN TRANSACTION; ";
+            if (astronautID > 0)
+            {
+                query += "UPDATE ASTRONAUT SET Fname = N'" + EscapeText(fname) + "', Minit = " + middle
+                    + ", Lname = N'" + EscapeText(lname) + "', DOB = '" + ToSqlDate(dob) + "'"
+                    + ", Nationality = '" + EscapeText(nationality) + "', Years_Experience = " + experience
+                    + ", Availability_Status = '" + EscapeText(status) + "', Spec_ID = " + specID
+                    + " WHERE Astronaut_ID = " + astronautID + "; ";
+                query += "DECLARE @id INT = " + astronautID + "; ";
+                query += "DELETE FROM ASTRONAUT_QUALIFICATION WHERE Astronaut_ID = @id; ";
+            }
+            else
+            {
+                query += "INSERT INTO ASTRONAUT (Fname, Minit, Lname, DOB, Nationality, Years_Experience, Availability_Status, Spec_ID) VALUES (N'"
+                    + EscapeText(fname) + "', " + middle + ", N'" + EscapeText(lname) + "', '" + ToSqlDate(dob) + "', '"
+                    + EscapeText(nationality) + "', " + experience + ", '" + EscapeText(status) + "', " + specID + "); ";
+                query += "DECLARE @id INT = SCOPE_IDENTITY(); ";
+            }
+
+            foreach (string q in quals)
+                query += "INSERT INTO ASTRONAUT_QUALIFICATION (Astronaut_ID, Qualification) VALUES (@id, '" + EscapeText(q) + "'); ";
+
+            query += "COMMIT TRANSACTION; SELECT @id AS Astronaut_ID;";
 
             DataTable dt = dbMan.ExecuteReader(query);
             if (dt == null || dt.Rows.Count == 0)
@@ -870,31 +922,88 @@ namespace DBapplication
             return true;
         }
 
-        // ---------- AVAILABILITY CHECKER
         // excludeMissionID: pass the mission being edited so it does not conflict with itself (use -1 if none)
+        // Busy rule used for every resource: a Planned, Scheduled or In Progress mission
+        // overlaps the dates (Planned_Launch <= end AND Planned_Return >= start).
+        // Astronauts are also busy on ANY Scheduled / In Progress mission (same rule as Aya's trigger).
+        private string PayloadRankSql(string column)
+        {
+            return "CASE " + column + " WHEN 'Light' THEN 1 WHEN 'Medium' THEN 2 WHEN 'Heavy' THEN 3 WHEN 'Super Heavy' THEN 4 ELSE 0 END";
+        }
+        private string OverlapSql(DateTime start, DateTime end, int excludeMissionID)
+        {
+            string text = " AND m.Planned_Launch <= '" + ToSqlDate(end) + "'"
+                + " AND ISNULL(m.Planned_Return, m.Planned_Launch) >= '" + ToSqlDate(start) + "'";
+            if (excludeMissionID > 0)
+                text += " AND m.Mission_ID <> " + excludeMissionID;
+            return text;
+        }
         public DataTable GetAvailableAstronauts(DateTime start, DateTime end, int specID, int excludeMissionID, bool onlyAvailable)
         {
-            string query = "EXEC sp_AvailableAstronauts @Start = '" + ToSqlDate(start) + "', @End = '" + ToSqlDate(end) + "'"
-                + ", @Spec_ID = " + (specID > 0 ? specID.ToString() : "NULL")
-                + ", @ExcludeMission = " + (excludeMissionID > 0 ? excludeMissionID.ToString() : "NULL")
-                + ", @OnlyAvailable = " + (onlyAvailable ? 1 : 0);
+            string exclude = excludeMissionID > 0 ? " AND m.Mission_ID <> " + excludeMissionID : "";
+
+            string query = "SELECT * FROM (SELECT a.Astronaut_ID, a.Full_Name, a.Spec_ID, a.Spec_Title, a.Years_Experience, a.Availability_Status, "
+                + "c.Mission_Code AS Conflicting_Mission, "
+                + "CAST(CASE WHEN a.Availability_Status = 'Available' AND c.Mission_Code IS NULL THEN 1 ELSE 0 END AS BIT) AS Is_Available, "
+                + "CASE WHEN a.Availability_Status <> 'Available' THEN a.Availability_Status "
+                + "WHEN c.Mission_Code IS NOT NULL THEN 'Busy on ' + c.Mission_Code ELSE 'Available' END AS Availability_Note "
+                + "FROM vw_AstronautList a "
+                + "OUTER APPLY (SELECT TOP (1) m.Mission_Code FROM ASSIGNED_TO t JOIN MISSION m ON m.Mission_ID = t.Mission_ID "
+                + "WHERE t.Astronaut_ID = a.Astronaut_ID "
+                + "AND (m.Mission_Status IN ('Scheduled', 'In Progress') "
+                + "OR (m.Mission_Status = 'Planned' AND m.Planned_Launch <= '" + ToSqlDate(end) + "' "
+                + "AND ISNULL(m.Planned_Return, m.Planned_Launch) >= '" + ToSqlDate(start) + "')) "
+                + exclude + " ORDER BY m.Planned_Launch) c "
+                + "WHERE 1 = 1 " + (specID > 0 ? "AND a.Spec_ID = " + specID + " " : "")
+                + ") x ";
+
+            if (onlyAvailable)
+                query += "WHERE x.Is_Available = 1 ";
+
+            query += "ORDER BY x.Is_Available DESC, x.Years_Experience DESC, x.Full_Name";
             return dbMan.ExecuteReader(query);
         }
         public DataTable GetAvailableSpacecraft(DateTime start, DateTime end, int minCrew, decimal minCargo, int excludeMissionID, bool onlyAvailable)
         {
-            string query = "EXEC sp_AvailableSpacecraft @Start = '" + ToSqlDate(start) + "', @End = '" + ToSqlDate(end) + "'"
-                + ", @Min_Crew = " + (minCrew > 0 ? minCrew.ToString() : "NULL")
-                + ", @Min_Cargo_Kg = " + (minCargo > 0 ? ToSqlNumber(minCargo) : "NULL")
-                + ", @ExcludeMission = " + (excludeMissionID > 0 ? excludeMissionID.ToString() : "NULL")
-                + ", @OnlyAvailable = " + (onlyAvailable ? 1 : 0);
+            string query = "SELECT * FROM (SELECT s.Spacecraft_ID, s.Spacecraft_Name, s.Model_Type, s.Crew_Capacity, s.Cargo_Cap_Kg, s.Op_Status, "
+                + "c.Mission_Code AS Conflicting_Mission, "
+                + "CAST(CASE WHEN s.Op_Status = 'Active' AND c.Mission_Code IS NULL THEN 1 ELSE 0 END AS BIT) AS Is_Available, "
+                + "CASE WHEN s.Op_Status <> 'Active' THEN s.Op_Status "
+                + "WHEN c.Mission_Code IS NOT NULL THEN 'Busy on ' + c.Mission_Code ELSE 'Available' END AS Availability_Note "
+                + "FROM SPACECRAFT s "
+                + "OUTER APPLY (SELECT TOP (1) m.Mission_Code FROM MISSION m "
+                + "WHERE m.Spacecraft_ID = s.Spacecraft_ID AND m.Mission_Status IN ('Planned', 'Scheduled', 'In Progress')"
+                + OverlapSql(start, end, excludeMissionID) + " ORDER BY m.Planned_Launch) c "
+                + "WHERE 1 = 1 "
+                + (minCrew > 0 ? "AND s.Crew_Capacity >= " + minCrew + " " : "")
+                + (minCargo > 0 ? "AND s.Cargo_Cap_Kg >= " + ToSqlNumber(minCargo) + " " : "")
+                + ") x ";
+
+            if (onlyAvailable)
+                query += "WHERE x.Is_Available = 1 ";
+
+            query += "ORDER BY x.Is_Available DESC, x.Spacecraft_Name";
             return dbMan.ExecuteReader(query);
         }
         public DataTable GetAvailableLaunchpads(DateTime start, DateTime end, string minPayloadClass, int excludeMissionID, bool onlyAvailable)
         {
-            string query = "EXEC sp_AvailableLaunchpads @Start = '" + ToSqlDate(start) + "', @End = '" + ToSqlDate(end) + "'"
-                + ", @Min_Payload_Cls = " + (string.IsNullOrWhiteSpace(minPayloadClass) ? "NULL" : "'" + EscapeText(minPayloadClass) + "'")
-                + ", @ExcludeMission = " + (excludeMissionID > 0 ? excludeMissionID.ToString() : "NULL")
-                + ", @OnlyAvailable = " + (onlyAvailable ? 1 : 0);
+            string query = "SELECT * FROM (SELECT p.Pad_ID, p.Pad_Name, p.Spaceport_Loc, p.Max_Payload_Cls, p.Avail_Status, "
+                + "c.Mission_Code AS Conflicting_Mission, "
+                + "CAST(CASE WHEN p.Avail_Status = 'Available' AND c.Mission_Code IS NULL THEN 1 ELSE 0 END AS BIT) AS Is_Available, "
+                + "CASE WHEN p.Avail_Status <> 'Available' THEN p.Avail_Status "
+                + "WHEN c.Mission_Code IS NOT NULL THEN 'Busy on ' + c.Mission_Code ELSE 'Available' END AS Availability_Note "
+                + "FROM LAUNCHPAD p "
+                + "OUTER APPLY (SELECT TOP (1) m.Mission_Code FROM MISSION m "
+                + "WHERE m.Pad_ID = p.Pad_ID AND m.Mission_Status IN ('Planned', 'Scheduled', 'In Progress')"
+                + OverlapSql(start, end, excludeMissionID) + " ORDER BY m.Planned_Launch) c "
+                + "WHERE 1 = 1 "
+                + (string.IsNullOrWhiteSpace(minPayloadClass) ? "" : "AND " + PayloadRankSql("p.Max_Payload_Cls") + " >= " + PayloadRankSql("'" + EscapeText(minPayloadClass) + "'") + " ")
+                + ") x ";
+
+            if (onlyAvailable)
+                query += "WHERE x.Is_Available = 1 ";
+
+            query += "ORDER BY x.Is_Available DESC, x.Pad_Name";
             return dbMan.ExecuteReader(query);
         }
 

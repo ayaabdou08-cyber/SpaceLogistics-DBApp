@@ -1229,3 +1229,208 @@ BEGIN
     END
 END;
 GO
+USE SpaceLogisticsDB;
+GO
+
+/* =====================================================================
+   SAMPLE DATA TOP-UP: every major table reaches at least 20 rows.
+   Plain INSERT statements only (no procedures, no loops).
+   Run this ONCE, after SQLQuery1.sql and larin.sql.
+   Tables brought to 20 or more rows:
+     Hana  : CELESTIAL_BODY
+     Aya   : MISSION, ASSIGNED_TO, SUPPLY_MANIFEST, CARGO_ITEM,
+             MANIFEST_CONTAINS
+   Larin's tables (outposts, resources, logs, protocols) are filled by larin.sql.
+   RUN ORDER: SQLQuery1.sql, then larin.sql, then this file.
+   ===================================================================== */
+
+/* ---------- Member 1 (Hana): Celestial bodies 8 -> 20 (Body_ID 9-20) ---------- */
+INSERT INTO CELESTIAL_BODY (Body_Name, Body_Type, Orbital_Dist_AU, Surface_Gravity, Atmosphere) VALUES
+('Callisto',  'Moon',         5.2040, 1.235, 'Very thin CO2'),
+('Io',        'Moon',         5.2040, 1.796, 'Thin SO2'),
+('Enceladus', 'Moon',         9.5820, 0.113, 'Water vapor plumes'),
+('Triton',    'Moon',        30.0700, 0.779, 'Thin N2'),
+('Pluto',     'Dwarf Planet',39.4820, 0.620, 'Thin N2, CH4, CO'),
+('Phobos',    'Moon',         1.5240, 0.006, 'None (Vacuum)'),
+('Deimos',    'Moon',         1.5240, 0.003, 'None (Vacuum)'),
+('Vesta',     'Asteroid',     2.3620, 0.250, 'None (Vacuum)'),
+('Eris',      'Dwarf Planet',67.6700, 0.820, 'Thin N2, CH4 (frozen)'),
+('Pallas',    'Asteroid',     2.7720, 0.200, 'None (Vacuum)'),
+('Rhea',      'Moon',         9.5820, 0.264, 'Tenuous O2 and CO2 exosphere'),
+('Oberon',    'Moon',        19.2000, 0.346, 'None (Vacuum)');
+GO
+
+/* ---------- Member 3 (Aya): Missions 6 -> 20 (Mission_ID 7-20) ----------
+   7-12 Completed, 13-14 Cancelled, 15-16 Scheduled, 17-20 Planned.
+   Spacecraft and pads used by the In Progress missions (4, 5, 6) are not reused.
+   No spacecraft in Maintenance/Retired and no pad Under Maintenance is used. */
+INSERT INTO MISSION (
+    Mission_Code, Mission_Name, Classification, Objective,
+    Planned_Launch, Planned_Return, Actual_Launch, Mission_Status, Launch_Window,
+    Spacecraft_ID, Pad_ID, Body_ID, Planner_ID, Outpost_ID
+) VALUES
+('MSN-007', N'Phobos Gateway Delivery',    'Resupply',         N'Deliver spares and food to the Phobos depot',        '2026-01-12', '2026-02-20', '2026-01-12', 'Completed', '05:00-08:00 UTC', (SELECT Spacecraft_ID FROM SPACECRAFT WHERE Spacecraft_Name = N'Ceres Prospector'), (SELECT Pad_ID FROM LAUNCHPAD WHERE Pad_Name = N'Wenchang LC-101'), (SELECT Body_ID FROM CELESTIAL_BODY WHERE Body_Name = 'Phobos'), 18, NULL),
+('MSN-008', N'Callisto Valhalla Survey',   'Research',         N'Survey ice thickness around Valhalla basin',         '2026-02-05', '2026-08-30', '2026-02-06', 'Completed', '10:00-13:00 UTC', (SELECT Spacecraft_ID FROM SPACECRAFT WHERE Spacecraft_Name = N'Ganymede Voyager'), (SELECT Pad_ID FROM LAUNCHPAD WHERE Pad_Name = N'Guiana Pad ELA-3'), (SELECT Body_ID FROM CELESTIAL_BODY WHERE Body_Name = 'Callisto'), 3, NULL),
+('MSN-009', N'Venus Cloud Probe',          'Orbital',          N'Sample the upper cloud layer',                       '2026-02-20', '2026-06-10', '2026-02-20', 'Completed', '14:00-17:00 UTC', (SELECT Spacecraft_ID FROM SPACECRAFT WHERE Spacecraft_Name = N'Venus Skimmer'), (SELECT Pad_ID FROM LAUNCHPAD WHERE Pad_Name = N'Vandenberg SLC-6'), (SELECT Body_ID FROM CELESTIAL_BODY WHERE Body_Name = 'Venus'), 4, NULL),
+('MSN-010', N'Ceres Ore Hauler',           'Resupply',         N'Bring mining spares to the Occator base',            '2026-03-25', '2026-09-05', '2026-03-26', 'Completed', '02:00-05:00 UTC', (SELECT Spacecraft_ID FROM SPACECRAFT WHERE Spacecraft_Name = N'Dwarf Planet Hauler'), (SELECT Pad_ID FROM LAUNCHPAD WHERE Pad_Name = N'Jiuquan Site 43'), (SELECT Body_ID FROM CELESTIAL_BODY WHERE Body_Name = 'Ceres'), 19, (SELECT Outpost_ID FROM OUTPOST WHERE Outpost_Name = N'Ahuna Mons Mining Base')),
+('MSN-011', N'Mercury Ice Prospect',       'Exploration',      N'Map polar ice deposits on Mercury',                  '2026-04-14', '2026-07-30', '2026-04-14', 'Completed', '08:00-11:00 UTC', (SELECT Spacecraft_ID FROM SPACECRAFT WHERE Spacecraft_Name = N'Mercury Scout'), (SELECT Pad_ID FROM LAUNCHPAD WHERE Pad_Name = N'Mahia LC-1'), (SELECT Body_ID FROM CELESTIAL_BODY WHERE Body_Name = 'Mercury'), 20, (SELECT Outpost_ID FROM OUTPOST WHERE Outpost_Name = N'Caloris Solar Farm')),
+('MSN-012', N'Enceladus Plume Flyby',      'Flyby',            N'Fly through the southern plume and collect samples', '2026-05-20', '2026-12-01', '2026-05-21', 'Completed', '16:00-19:00 UTC', (SELECT Spacecraft_ID FROM SPACECRAFT WHERE Spacecraft_Name = N'Deep Relay Tender'), (SELECT Pad_ID FROM LAUNCHPAD WHERE Pad_Name = N'Vostochny Pad 1S'), (SELECT Body_ID FROM CELESTIAL_BODY WHERE Body_Name = 'Enceladus'), 2, NULL),
+('MSN-013', N'Triton Depot Seeding',       'Resupply',         N'Deliver the first supplies to the Triton depot',     '2026-11-01', '2027-03-01', NULL,         'Cancelled', '11:00-14:00 UTC', (SELECT Spacecraft_ID FROM SPACECRAFT WHERE Spacecraft_Name = N'Aquarius Tanker'), (SELECT Pad_ID FROM LAUNCHPAD WHERE Pad_Name = N'Wallops Pad 0A'), (SELECT Body_ID FROM CELESTIAL_BODY WHERE Body_Name = 'Triton'), 18, NULL),
+('MSN-014', N'Pluto Relay Install',        'Exploration',      N'Install the relay antenna at Sputnik Planitia',      '2026-10-15', '2027-06-01', NULL,         'Cancelled', '07:00-10:00 UTC', (SELECT Spacecraft_ID FROM SPACECRAFT WHERE Spacecraft_Name = N'Helios Carrier'), (SELECT Pad_ID FROM LAUNCHPAD WHERE Pad_Name = N'Andoya Range Pad'), (SELECT Body_ID FROM CELESTIAL_BODY WHERE Body_Name = 'Pluto'), 1, NULL),
+('MSN-015', N'Mars Valles Crew Rotation',  'Crewed Transport', N'Rotate the crew at Valles Marineris Habitat',        '2027-02-10', '2027-08-15', NULL,         'Scheduled', '12:00-15:00 UTC', (SELECT Spacecraft_ID FROM SPACECRAFT WHERE Spacecraft_Name = N'Mars Settler'), (SELECT Pad_ID FROM LAUNCHPAD WHERE Pad_Name = N'Cape Horizon Pad 2'), (SELECT Body_ID FROM CELESTIAL_BODY WHERE Body_Name = 'Mars'), 1, (SELECT Outpost_ID FROM OUTPOST WHERE Outpost_Name = N'Valles Marineris Habitat')),
+('MSN-016', N'Lunar Depot Resupply Gamma', 'Resupply',         N'Restock the Mare Tranquillitatis depot',             '2027-03-01', '2027-03-20', NULL,         'Scheduled', '06:00-09:00 UTC', (SELECT Spacecraft_ID FROM SPACECRAFT WHERE Spacecraft_Name = N'Selene Courier'), (SELECT Pad_ID FROM LAUNCHPAD WHERE Pad_Name = N'Cape Horizon Pad 1'), (SELECT Body_ID FROM CELESTIAL_BODY WHERE Body_Name = 'Moon'), 2, (SELECT Outpost_ID FROM OUTPOST WHERE Outpost_Name = N'Mare Tranquillitatis Depot')),
+('MSN-017', N'Vesta Quarry Supply',        'Resupply',         N'Deliver drilling gear to the Vesta quarry',          '2027-04-05', '2027-10-01', NULL,         'Planned',   '09:00-12:00 UTC', (SELECT Spacecraft_ID FROM SPACECRAFT WHERE Spacecraft_Name = N'Helios Carrier'), (SELECT Pad_ID FROM LAUNCHPAD WHERE Pad_Name = N'Alcantara Pad VLM'), (SELECT Body_ID FROM CELESTIAL_BODY WHERE Body_Name = 'Vesta'), 3, NULL),
+('MSN-018', N'Deimos Watch Relief',        'Crewed Transport', N'Relieve the crew at the Deimos watch post',          '2027-05-20', '2027-07-05', NULL,         'Planned',   '13:00-16:00 UTC', (SELECT Spacecraft_ID FROM SPACECRAFT WHERE Spacecraft_Name = N'Icebreaker Lander'), (SELECT Pad_ID FROM LAUNCHPAD WHERE Pad_Name = N'Plesetsk Site 133'), (SELECT Body_ID FROM CELESTIAL_BODY WHERE Body_Name = 'Deimos'), 4, NULL),
+('MSN-019', N'Europa Ice Orbiter Delta',   'Orbital',          N'Long orbital survey of Europa ice shell',            '2027-06-15', '2027-12-20', NULL,         'Planned',   '01:00-04:00 UTC', (SELECT Spacecraft_ID FROM SPACECRAFT WHERE Spacecraft_Name = N'Mars Rescue Ark'), (SELECT Pad_ID FROM LAUNCHPAD WHERE Pad_Name = N'Red Sea Spaceport Pad 1'), (SELECT Body_ID FROM CELESTIAL_BODY WHERE Body_Name = 'Europa'), 18, NULL),
+('MSN-020', N'Kraken Mare Depot Relief',    'Crewed Transport', N'Bring relief crew to the Kraken Mare depot',     '2027-07-01', '2027-09-15', NULL,         'Planned',   '17:00-20:00 UTC', (SELECT Spacecraft_ID FROM SPACECRAFT WHERE Spacecraft_Name = N'Red Horizon'), (SELECT Pad_ID FROM LAUNCHPAD WHERE Pad_Name = N'Starbase Orbital Pad B'), (SELECT Body_ID FROM CELESTIAL_BODY WHERE Body_Name = 'Titan'), 19, (SELECT Outpost_ID FROM OUTPOST WHERE Outpost_Name = N'Kraken Mare Depot'));
+GO
+
+/* ---------- Member 3 (Aya): Crew assignments 11 -> 55 ----------
+   Only Available astronauts. No astronaut is on two Scheduled/In Progress
+   missions. Crew size never exceeds the spacecraft Crew_Capacity. */
+INSERT INTO ASSIGNED_TO (Astronaut_ID, Mission_ID, Mission_Role, Assignment_Date) VALUES
+-- MSN-005 (In Progress)
+( 8,  5, 'Mission Commander',     '2026-08-10'),
+( 9,  5, 'Pilot',                 '2026-08-10'),
+(10,  5, 'Payload Specialist',    '2026-08-10'),
+-- MSN-006 (In Progress)
+( 7,  6, 'Mission Commander',     '2026-09-02'),
+(12,  6, 'Pilot',                 '2026-09-02'),
+(15,  6, 'Atmospheric Scientist', '2026-09-02'),
+(17,  6, 'Flight Engineer',       '2026-09-02'),
+-- MSN-007 (Completed)
+( 5,  7, 'Mission Commander',     '2025-12-05'),
+(10,  7, 'Pilot',                 '2025-12-05'),
+(20,  7, 'Payload Specialist',    '2025-12-05'),
+-- MSN-008 (Completed)
+(13,  8, 'Mission Commander',     '2026-01-10'),
+(11,  8, 'EVA Operations Lead',   '2026-01-10'),
+( 6,  8, 'Planetary Geologist',   '2026-01-10'),
+( 4,  8, 'Medical Officer',       '2026-01-10'),
+-- MSN-009 (Completed)
+( 2,  9, 'Pilot',                 '2026-01-25'),
+( 3,  9, 'Flight Engineer',       '2026-01-25'),
+-- MSN-010 (Completed)
+( 9, 10, 'Mission Commander',     '2026-02-20'),
+( 8, 10, 'Pilot',                 '2026-02-20'),
+(15, 10, 'Payload Specialist',    '2026-02-20'),
+-- MSN-011 (Completed)
+( 1, 11, 'Mission Commander',     '2026-03-12'),
+( 6, 11, 'Planetary Geologist',   '2026-03-12'),
+(12, 11, 'Science Officer',       '2026-03-12'),
+-- MSN-012 (Completed)
+( 3, 12, 'Mission Commander',     '2026-04-15'),
+(17, 12, 'Navigation Officer',    '2026-04-15'),
+(19, 12, 'Flight Engineer',       '2026-04-15'),
+-- MSN-015 (Scheduled)
+( 1, 15, 'Mission Commander',     '2026-12-01'),
+( 2, 15, 'Pilot',                 '2026-12-01'),
+( 3, 15, 'Flight Engineer',       '2026-12-01'),
+-- MSN-016 (Scheduled)
+( 4, 16, 'Mission Commander',     '2026-12-05'),
+( 5, 16, 'Pilot',                 '2026-12-05'),
+(20, 16, 'Payload Specialist',    '2026-12-05'),
+-- MSN-017 (Planned)
+(13, 17, 'Mission Commander',     '2026-12-08'),
+(19, 17, 'Flight Engineer',       '2026-12-08'),
+( 6, 17, 'Planetary Geologist',   '2026-12-08'),
+-- MSN-018 (Planned)
+( 7, 18, 'Mission Commander',     '2026-12-08'),
+(12, 18, 'Pilot',                 '2026-12-08'),
+(15, 18, 'Atmospheric Scientist', '2026-12-08'),
+-- MSN-019 (Planned)
+( 8, 19, 'Mission Commander',     '2026-12-09'),
+( 9, 19, 'Pilot',                 '2026-12-09'),
+(10, 19, 'Payload Specialist',    '2026-12-09'),
+(17, 19, 'Navigation Officer',    '2026-12-09'),
+-- MSN-020 (Planned)
+(11, 20, 'Mission Commander',     '2026-12-09'),
+( 5, 20, 'Medical Officer',       '2026-12-09'),
+(20, 20, 'Flight Engineer',       '2026-12-09');
+GO
+
+/* ---------- Member 3 (Aya): Cargo items 6 -> 20 (Cargo_ID 7-20) ---------- */
+INSERT INTO CARGO_ITEM (Item_Name, Category, Unit_Mass_Kg, Storage_Req) VALUES
+(N'Spare Space Suit',           'EVA',          35.00, 'Ambient'),
+(N'Hydroponic Seed Tray',       'Food',          4.50, 'Refrigerated'),
+(N'Rover Wheel Assembly',       'Equipment',    80.00, 'Ambient'),
+(N'Nitrogen Tank',              'Life Support', 30.00, 'Pressurized'),
+(N'Hydrazine Canister',         'Propellant',   40.00, 'Hazardous'),
+(N'Radiation Shield Panel',     'Structural',   55.00, 'Ambient'),
+(N'Vaccine and Insulin Case',   'Medical',       3.00, 'Refrigerated'),
+(N'3D Printer Filament Spool',  'Equipment',     5.00, 'Ambient'),
+(N'Communications Relay Unit',  'Electronics', 120.00, 'Ambient'),
+(N'Drill Bit Set',              'Mining',       18.00, 'Ambient'),
+(N'Fuel Cell Stack',            'Power',       150.00, 'Hazardous'),
+(N'Water Ice Sample Container', 'Science',      10.00, 'Refrigerated'),
+(N'Habitat Airlock Seal Kit',   'Structural',   22.00, 'Pressurized'),
+(N'Emergency Ration Crate',     'Food',         15.00, 'Ambient');
+GO
+
+/* ---------- Member 3 (Aya): Supply manifests 6 -> 20 (Manifest_ID 7-20, one per new mission) ---------- */
+INSERT INTO SUPPLY_MANIFEST (Manifest_Code, Issue_Date, Shipment_Status, Mission_ID) VALUES
+('MF-007', '2025-12-20', 'Delivered',  7),
+('MF-008', '2026-01-22', 'Delivered',  8),
+('MF-009', '2026-02-05', 'Delivered',  9),
+('MF-010', '2026-03-10', 'Delivered', 10),
+('MF-011', '2026-03-30', 'Delivered', 11),
+('MF-012', '2026-05-04', 'Delivered', 12),
+('MF-013', '2026-10-12', 'Pending',   13),
+('MF-014', '2026-09-30', 'Pending',   14),
+('MF-015', '2026-12-06', 'Loaded',    15),
+('MF-016', '2026-12-07', 'Loaded',    16),
+('MF-017', '2026-12-09', 'Pending',   17),
+('MF-018', '2026-12-09', 'Pending',   18),
+('MF-019', '2026-12-10', 'Pending',   19),
+('MF-020', '2026-12-10', 'Pending',   20);
+GO
+
+/* ---------- Member 3 (Aya): Manifest contents 6 -> 34 (the trigger fills Total_Mass_Kg) ---------- */
+INSERT INTO MANIFEST_CONTAINS (Manifest_ID, Cargo_ID, Required_Qty, Received_Qty) VALUES
+( 7, 10, 10, 10),
+( 7,  3, 40, 40),
+( 8,  8, 25, 25),
+( 8,  2,  2,  2),
+( 9, 15,  2,  2),
+( 9, 10,  6,  6),
+(10, 16, 10, 10),
+(10, 12,  8,  8),
+(11, 18, 12, 12),
+(11,  5,  4,  4),
+(12, 15,  3,  3),
+(12, 13, 10, 10),
+(13, 17,  3,  0),
+(13, 10,  5,  0),
+(14, 15,  2,  0),
+(14, 14, 20,  0),
+(15,  7, 12,  0),
+(15, 20, 60,  0),
+(16,  1, 15,  0),
+(16,  3, 40,  0),
+(17,  9, 10,  0),
+(17, 16, 15,  0),
+(18, 13,  6,  0),
+(18, 20, 20,  0),
+(19, 12, 20,  0),
+(19, 18, 25,  0),
+(20, 11, 10,  0),
+(20,  6, 12,  0);
+GO
+
+/* ---------- Row-count check: every line should show 20 or more ---------- */
+SELECT 'CELESTIAL_BODY' AS Tbl, COUNT(*) AS Total FROM CELESTIAL_BODY UNION ALL
+SELECT 'ASTRONAUT',               COUNT(*) FROM ASTRONAUT UNION ALL
+SELECT 'ASTRONAUT_QUALIFICATION', COUNT(*) FROM ASTRONAUT_QUALIFICATION UNION ALL
+SELECT 'SPACECRAFT',              COUNT(*) FROM SPACECRAFT UNION ALL
+SELECT 'LAUNCHPAD',               COUNT(*) FROM LAUNCHPAD UNION ALL
+SELECT 'OUTPOST',                 COUNT(*) FROM OUTPOST UNION ALL
+SELECT 'HARVESTED_RESOURCE',      COUNT(*) FROM HARVESTED_RESOURCE UNION ALL
+SELECT 'LIFE_SUPPORT_LOG',        COUNT(*) FROM LIFE_SUPPORT_LOG UNION ALL
+SELECT 'EMERGENCY_PROTOCOL',      COUNT(*) FROM EMERGENCY_PROTOCOL UNION ALL
+SELECT 'APPLIES_TO',              COUNT(*) FROM APPLIES_TO UNION ALL
+SELECT 'MISSION',                 COUNT(*) FROM MISSION UNION ALL
+SELECT 'ASSIGNED_TO',             COUNT(*) FROM ASSIGNED_TO UNION ALL
+SELECT 'SUPPLY_MANIFEST',         COUNT(*) FROM SUPPLY_MANIFEST UNION ALL
+SELECT 'CARGO_ITEM',              COUNT(*) FROM CARGO_ITEM UNION ALL
+SELECT 'MANIFEST_CONTAINS',       COUNT(*) FROM MANIFEST_CONTAINS;
+GO
