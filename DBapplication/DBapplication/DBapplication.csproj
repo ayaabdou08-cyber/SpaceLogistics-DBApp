@@ -50,6 +50,12 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="AdminDashBoardForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="AdminDashBoardForm.Designer.cs">
+      <DependentUpon>AdminDashBoardForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="AstronautForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -73,6 +79,18 @@
     </Compile>
     <Compile Include="CargoReportForm.Designer.cs">
       <DependentUpon>CargoReportForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="CelestialBodyForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="CelestialBodyForm.Designer.cs">
+      <DependentUpon>CelestialBodyForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="ChangePasswordForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="ChangePasswordForm.Designer.cs">
+      <DependentUpon>ChangePasswordForm.cs</DependentUpon>
     </Compile>
     <Compile Include="Controller.cs" />
     <Compile Include="CrewAssignmentForm.cs">
@@ -118,6 +136,18 @@
     <Compile Include="LifeSupportForm.Designer.cs">
       <DependentUpon>LifeSupportForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="LoginForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="LoginForm.Designer.cs">
+      <DependentUpon>LoginForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="MainForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="MainForm.Designer.cs">
+      <DependentUpon>MainForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="MissionForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -154,11 +184,24 @@
     <Compile Include="ReceiveCargoForm.Designer.cs">
       <DependentUpon>ReceiveCargoForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="Session.cs" />
+    <Compile Include="SignUpForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="SignUpForm.Designer.cs">
+      <DependentUpon>SignUpForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="SpacecraftForm.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="SpacecraftForm.Designer.cs">
       <DependentUpon>SpacecraftForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="SpecializationForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="SpecializationForm.Designer.cs">
+      <DependentUpon>SpecializationForm.cs</DependentUpon>
     </Compile>
     <Compile Include="SupplyManifestForm.cs">
       <SubType>Form</SubType>
@@ -166,11 +209,11 @@
     <Compile Include="SupplyManifestForm.Designer.cs">
       <DependentUpon>SupplyManifestForm.cs</DependentUpon>
     </Compile>
-    <Compile Include="Welcome.cs">
+    <Compile Include="UserManagementForm.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Welcome.Designer.cs">
-      <DependentUpon>Welcome.cs</DependentUpon>
+    <Compile Include="UserManagementForm.Designer.cs">
+      <DependentUpon>UserManagementForm.cs</DependentUpon>
     </Compile>
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
@@ -201,9 +244,6 @@
     </Compile>
     <EmbeddedResource Include="SupplyManifestForm.resx">
       <DependentUpon>SupplyManifestForm.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Welcome.resx">
-      <DependentUpon>Welcome.cs</DependentUpon>
     </EmbeddedResource>
     <None Include="app.config" />
     <None Include="Properties\Settings.settings">

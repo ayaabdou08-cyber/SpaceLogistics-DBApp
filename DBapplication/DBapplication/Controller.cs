@@ -5,6 +5,7 @@ using System.Data.SqlClient;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
+using static System.Collections.Specialized.BitVector32;
 
 namespace DBapplication
 {
@@ -1419,6 +1420,469 @@ namespace DBapplication
             string query = "SELECT * FROM vw_OutpostProtocols ORDER BY Outpost_Name, Protocol_Code";
             return dbMan.ExecuteReader(query);
         }
+        // =====================================================================
+        // HANA: SECURITY, ADMIN AND APP SHELL
+        // Paste this whole block inside the Controller class, just before the
+        // closing brace of the class (the second-to-last } in Controller.cs).
+        // =====================================================================
+
+        // ---------- PASSWORDS AND VALIDATION ----------
+        // SHA-256, written as 64 lowercase hex letters (same as the hashes in the sample data)
+        public string HashPassword(string password)
+        {
+            using (System.Security.Cryptography.SHA256 sha = System.Security.Cryptography.SHA256.Create())
+            {
+                byte[] bytes = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(password ?? ""));
+                return BitConverter.ToString(bytes).Replace("-", "").ToLower();
+            }
+        }
+        public bool IsPasswordStrong(string password)
+        {
+            if (string.IsNullOrEmpty(password) || password.Length < 8)
+            {
+                MessageBox.Show("The password must have at least 8 characters.");
+                return false;
+            }
+            bool hasLetter = false;
+            bool hasDigit = false;
+            foreach (char c in password)
+            {
+                if (char.IsLetter(c))
+                    hasLetter = true;
+                if (char.IsDigit(c))
+                    hasDigit = true;
+            }
+            if (!hasLetter || !hasDigit)
+            {
+                MessageBox.Show("The password must contain at least one letter and one digit.");
+                return false;
+            }
+            return true;
+        }
+        public bool IsEmailAvailable(string email, int? userID = null)
+        {
+            string query;
+
+            if (userID == null)
+            {
+                query = "SELECT COUNT(*) FROM [SYSTEM_USER] WHERE Email = '" + EscapeText(email.Trim()) + "'";
+            }
+            else
+            {
+                query = "SELECT COUNT(*) FROM [SYSTEM_USER] WHERE Email = '" + EscapeText(email.Trim()) +
+                        "' AND User_ID <> " + userID;
+            }
+
+            object result = dbMan.ExecuteScalar(query);
+            int count = Convert.ToInt32(result);
+
+            return count == 0;
+        }
+        public bool IsUserDataValid(string fullName, string email, string role, string detail)
+        {
+            if (string.IsNullOrWhiteSpace(fullName))
+            {
+                MessageBox.Show("Please enter the Full Name.");
+                return false;
+            }
+            if (fullName.Trim().Length > 100)
+            {
+                MessageBox.Show("Full name cannot exceed 100 characters.");
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(email) || email.Trim().Length > 120
+                || !System.Text.RegularExpressions.Regex.IsMatch(email.Trim(), @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
+            {
+                MessageBox.Show("Please enter a valid Email (up to 120 characters).");
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(role))
+            {
+                MessageBox.Show("Please select the Role.");
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(detail))
+            {
+                MessageBox.Show("Please fill in the " + RoleDetailName(role) + ".");
+                return false;
+            }
+            if (detail.Trim().Length > RoleDetailLength(role))
+            {
+                MessageBox.Show("The " + RoleDetailName(role) + " cannot exceed " + RoleDetailLength(role) + " characters.");
+                return false;
+            }
+            return true;
+        }
+        private string RoleTable(string role)
+        {
+            if (role == "ADMIN")
+                return "ADMIN";
+            if (role == "PLANNER")
+                return "PLANNER";
+            return "OUTPOST_OFFICER";
+        }
+        private string RoleDetailColumn(string role)
+        {
+            if (role == "ADMIN")
+                return "Admin_Clearance";
+            if (role == "PLANNER")
+                return "Planning_Division";
+            return "Assigned_Shift";
+        }
+        public string RoleDetailName(string role)
+        {
+            if (role == "ADMIN")
+                return "Admin clearance";
+            if (role == "PLANNER")
+                return "Planning division";
+            return "Assigned shift";
+        }
+        private int RoleDetailLength(string role)
+        {
+            if (role == "PLANNER")
+                return 80;
+            return 50;
+        }
+
+        // ---------- LOGIN ----------
+        // Returns the user row if the email and password are right (empty table if not).
+        // The password is hashed here, so the real password never goes to the database.
+        public DataTable Login(string email, string password)
+        {
+            string query = "SELECT User_ID, Full_Name, Email, Role_Type, Account_Status FROM [SYSTEM_USER] WHERE Email = '"
+                + EscapeText(email.Trim()) + "' AND Password_Hash = '" + HashPassword(password) + "'";
+            return dbMan.ExecuteReader(query);
+        }
+
+        // ---------- ACCOUNTS ----------
+        // The user row and the role row (ADMIN / PLANNER / OUTPOST_OFFICER) are saved in ONE transaction.
+        private int CreateUserRecord(string fullName, string email, string password, string role, string detail)
+        {
+            string query = "SET XACT_ABORT ON; BEGIN TRANSACTION; "
+                + "INSERT INTO [SYSTEM_USER] (Full_Name, Email, Password_Hash, Role_Type, Account_Status) VALUES (N'"
+                + EscapeText(fullName.Trim()) + "', '" + EscapeText(email.Trim()) + "', '" + HashPassword(password) + "', '" + role + "', 'Active'); "
+                + "DECLARE @id INT = SCOPE_IDENTITY(); "
+                + "INSERT INTO " + RoleTable(role) + " (User_ID, " + RoleDetailColumn(role) + ") VALUES (@id, '" + EscapeText(detail.Trim()) + "'); "
+                + "COMMIT TRANSACTION; SELECT @id AS User_ID;";
+
+            DataTable dt = dbMan.ExecuteReader(query);
+            if (dt == null || dt.Rows.Count == 0)
+                return 0;
+            return Convert.ToInt32(dt.Rows[0][0]);
+        }
+        // Public sign-up: only Planner and Outpost officer accounts. Admins are created by another admin.
+        public int SignUp(string fullName, string email, string password, string role, string detail)
+        {
+            if (role != "PLANNER" && role != "OUTPOST_OFFICER")
+            {
+                MessageBox.Show("Only Planner and Outpost officer accounts can be created here.");
+                return 0;
+            }
+            return CreateUserRecord(fullName, email, password, role, detail);
+        }
+        // Admin screen: any role
+        public int CreateUser(string fullName, string email, string password, string role, string detail)
+        {
+            if (Session.Role != "ADMIN")
+            {
+                MessageBox.Show("Only an admin can create users.");
+                return 0;
+            }
+            return CreateUserRecord(fullName, email, password, role, detail);
+        }
+        public int ChangePassword(int userID, string currentPassword, string newPassword)
+        {
+            object ok = dbMan.ExecuteScalar("SELECT COUNT(*) FROM [SYSTEM_USER] WHERE User_ID = " + userID
+                + " AND Password_Hash = '" + HashPassword(currentPassword) + "'");
+            if (Convert.ToInt32(ok) == 0)
+            {
+                MessageBox.Show("The current password is wrong.");
+                return 0;
+            }
+            string query = "UPDATE [SYSTEM_USER] SET Password_Hash = '" + HashPassword(newPassword) + "' WHERE User_ID = " + userID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public int ResetPassword(int userID, string newPassword)
+        {
+            if (Session.Role != "ADMIN")
+            {
+                MessageBox.Show("Only an admin can reset a password.");
+                return 0;
+            }
+            string query = "UPDATE [SYSTEM_USER] SET Password_Hash = '" + HashPassword(newPassword) + "' WHERE User_ID = " + userID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public DataTable GetAllUsers()
+        {
+            string query = "SELECT * FROM vw_UserDirectory ORDER BY Full_Name";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetUserByID(int userID)
+        {
+            string query = "SELECT * FROM vw_UserDirectory WHERE User_ID = " + userID;
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable SearchUsers(string text, string role, string status)
+        {
+            string query = "SELECT * FROM vw_UserDirectory WHERE (Full_Name LIKE N'%" + EscapeText(text) + "%' OR Email LIKE '%" + EscapeText(text) + "%')";
+
+            if (!string.IsNullOrWhiteSpace(role))
+                query += " AND Role_Type = '" + EscapeText(role) + "'";
+            if (!string.IsNullOrWhiteSpace(status))
+                query += " AND Account_Status = '" + EscapeText(status) + "'";
+
+            query += " ORDER BY Full_Name";
+            return dbMan.ExecuteReader(query);
+        }
+        // The role itself cannot be changed here (the trigger trg_SystemUser_RoleUpdateGuard protects it too)
+        public int UpdateUser(int userID, string fullName, string email, string role, string detail)
+        {
+            if (Session.Role != "ADMIN")
+            {
+                MessageBox.Show("Only an admin can update users.");
+                return 0;
+            }
+            string query = "SET XACT_ABORT ON; BEGIN TRANSACTION; "
+                + "UPDATE [SYSTEM_USER] SET Full_Name = N'" + EscapeText(fullName.Trim()) + "', Email = '" + EscapeText(email.Trim()) + "' WHERE User_ID = " + userID + "; "
+                + "UPDATE " + RoleTable(role) + " SET " + RoleDetailColumn(role) + " = '" + EscapeText(detail.Trim()) + "' WHERE User_ID = " + userID + "; "
+                + "COMMIT TRANSACTION;";
+            return dbMan.ExecuteNonQuery(query);
+        }
+        // status: Active / Inactive
+        public int SetAccountStatus(int userID, string status)
+        {
+            if (Session.Role != "ADMIN")
+            {
+                MessageBox.Show("Only an admin can activate or deactivate accounts.");
+                return 0;
+            }
+            if (status == "Inactive")
+            {
+                if (userID == Session.UserID)
+                {
+                    MessageBox.Show("You cannot deactivate your own account.");
+                    return 0;
+                }
+                object isAdmin = dbMan.ExecuteScalar("SELECT COUNT(*) FROM [SYSTEM_USER] WHERE User_ID = " + userID + " AND Role_Type = 'ADMIN'");
+                object otherAdmins = dbMan.ExecuteScalar("SELECT COUNT(*) FROM [SYSTEM_USER] WHERE Role_Type = 'ADMIN' AND Account_Status = 'Active' AND User_ID <> " + userID);
+                if (Convert.ToInt32(isAdmin) > 0 && Convert.ToInt32(otherAdmins) == 0)
+                {
+                    MessageBox.Show("This is the last active admin. It cannot be deactivated.");
+                    return 0;
+                }
+            }
+            string query = "UPDATE [SYSTEM_USER] SET Account_Status = '" + EscapeText(status) + "' WHERE User_ID = " + userID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+
+        // ---------- SPECIALIZATIONS ----------
+        public DataTable GetAllSpecializations()
+        {
+            string query = "SELECT Spec_ID, Spec_Title, Description, Required_Cert FROM SPECIALIZATION ORDER BY Spec_Title";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetSpecializationByID(int specID)
+        {
+            string query = "SELECT Spec_ID, Spec_Title, Description, Required_Cert FROM SPECIALIZATION WHERE Spec_ID = " + specID;
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable SearchSpecializations(string searchText)
+        {
+            string query = "SELECT Spec_ID, Spec_Title, Description, Required_Cert FROM SPECIALIZATION WHERE Spec_Title LIKE '%" + EscapeText(searchText) + "%' ORDER BY Spec_Title";
+            return dbMan.ExecuteReader(query);
+        }
+        public int AddSpecialization(string title, string description, string cert)
+        {
+            string query = "INSERT INTO SPECIALIZATION (Spec_Title, Description, Required_Cert) VALUES ('" + EscapeText(title.Trim()) + "', N'" + EscapeText(description.Trim()) + "', " + (string.IsNullOrWhiteSpace(cert) ? "NULL" : "'" + EscapeText(cert.Trim()) + "'") + ")";
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public int UpdateSpecialization(int specID, string title, string description, string cert)
+        {
+            string query = "UPDATE SPECIALIZATION SET Spec_Title = '" + EscapeText(title.Trim()) + "', Description = N'" + EscapeText(description.Trim()) + "', Required_Cert = " + (string.IsNullOrWhiteSpace(cert) ? "NULL" : "'" + EscapeText(cert.Trim()) + "'") + " WHERE Spec_ID = " + specID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public int DeleteSpecialization(int specID)
+        {
+            object used = dbMan.ExecuteScalar("SELECT COUNT(*) FROM ASTRONAUT WHERE Spec_ID = " + specID);
+            if (Convert.ToInt32(used) > 0)
+            {
+                MessageBox.Show("Astronauts use this specialization, so it cannot be deleted.");
+                return 0;
+            }
+            string query = "DELETE FROM SPECIALIZATION WHERE Spec_ID = " + specID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public bool IsSpecializationTitleAvailable(string title, int? specID = null)
+        {
+            string query;
+
+            if (specID == null)
+            {
+                query = "SELECT COUNT(*) FROM SPECIALIZATION WHERE Spec_Title = '" + EscapeText(title.Trim()) + "'";
+            }
+            else
+            {
+                query = "SELECT COUNT(*) FROM SPECIALIZATION WHERE Spec_Title = '" + EscapeText(title.Trim()) +
+                        "' AND Spec_ID <> " + specID;
+            }
+
+            object result = dbMan.ExecuteScalar(query);
+            int count = Convert.ToInt32(result);
+
+            return count == 0;
+        }
+        public bool IsSpecializationDataValid(string title, string description, string cert)
+        {
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                MessageBox.Show("Please enter the Title.");
+                return false;
+            }
+            if (title.Trim().Length > 80)
+            {
+                MessageBox.Show("Title cannot exceed 80 characters.");
+                return false;
+            }
+            if (description != null && description.Trim().Length > 255)
+            {
+                MessageBox.Show("Description cannot exceed 255 characters.");
+                return false;
+            }
+            if (cert != null && cert.Trim().Length > 100)
+            {
+                MessageBox.Show("Required certificate cannot exceed 100 characters.");
+                return false;
+            }
+            return true;
+        }
+
+        // ---------- CELESTIAL BODIES ----------
+        public DataTable GetAllBodies()
+        {
+            string query = "SELECT Body_ID, Body_Name, Body_Type, Orbital_Dist_AU, Surface_Gravity, Atmosphere FROM CELESTIAL_BODY ORDER BY Body_Name";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetBodyByID(int bodyID)
+        {
+            string query = "SELECT Body_ID, Body_Name, Body_Type, Orbital_Dist_AU, Surface_Gravity, Atmosphere FROM CELESTIAL_BODY WHERE Body_ID = " + bodyID;
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable SearchBodies(string searchText, string bodyType)
+        {
+            string query = "SELECT Body_ID, Body_Name, Body_Type, Orbital_Dist_AU, Surface_Gravity, Atmosphere FROM CELESTIAL_BODY WHERE Body_Name LIKE '%" + EscapeText(searchText) + "%'";
+
+            if (!string.IsNullOrWhiteSpace(bodyType))
+                query += " AND Body_Type = '" + EscapeText(bodyType) + "'";
+
+            query += " ORDER BY Body_Name";
+            return dbMan.ExecuteReader(query);
+        }
+        public int AddBody(string name, string bodyType, decimal distanceAU, decimal gravity, string atmosphere)
+        {
+            string query = "INSERT INTO CELESTIAL_BODY (Body_Name, Body_Type, Orbital_Dist_AU, Surface_Gravity, Atmosphere) VALUES ('" + EscapeText(name.Trim()) + "', '" + EscapeText(bodyType) + "', " + ToSqlNumber(distanceAU) + ", " + ToSqlNumber(gravity) + ", " + (string.IsNullOrWhiteSpace(atmosphere) ? "NULL" : "'" + EscapeText(atmosphere.Trim()) + "'") + ")";
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public int UpdateBody(int bodyID, string name, string bodyType, decimal distanceAU, decimal gravity, string atmosphere)
+        {
+            string query = "UPDATE CELESTIAL_BODY SET Body_Name = '" + EscapeText(name.Trim()) + "', Body_Type = '" + EscapeText(bodyType) + "', Orbital_Dist_AU = " + ToSqlNumber(distanceAU) + ", Surface_Gravity = " + ToSqlNumber(gravity) + ", Atmosphere = " + (string.IsNullOrWhiteSpace(atmosphere) ? "NULL" : "'" + EscapeText(atmosphere.Trim()) + "'") + " WHERE Body_ID = " + bodyID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public int DeleteBody(int bodyID)
+        {
+            object used = dbMan.ExecuteScalar("SELECT (SELECT COUNT(*) FROM MISSION WHERE Body_ID = " + bodyID + ") + (SELECT COUNT(*) FROM OUTPOST WHERE Body_ID = " + bodyID + ")");
+            if (Convert.ToInt32(used) > 0)
+            {
+                MessageBox.Show("Missions or outposts use this celestial body, so it cannot be deleted.");
+                return 0;
+            }
+            string query = "DELETE FROM CELESTIAL_BODY WHERE Body_ID = " + bodyID;
+            return dbMan.ExecuteNonQuery(query);
+        }
+        public bool IsBodyNameAvailable(string name, int? bodyID = null)
+        {
+            string query;
+
+            if (bodyID == null)
+            {
+                query = "SELECT COUNT(*) FROM CELESTIAL_BODY WHERE Body_Name = '" + EscapeText(name.Trim()) + "'";
+            }
+            else
+            {
+                query = "SELECT COUNT(*) FROM CELESTIAL_BODY WHERE Body_Name = '" + EscapeText(name.Trim()) +
+                        "' AND Body_ID <> " + bodyID;
+            }
+
+            object result = dbMan.ExecuteScalar(query);
+            int count = Convert.ToInt32(result);
+
+            return count == 0;
+        }
+        public bool IsBodyDataValid(string name, string bodyType, decimal distanceAU, decimal gravity, string atmosphere)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                MessageBox.Show("Please enter the Name.");
+                return false;
+            }
+            if (name.Trim().Length > 80)
+            {
+                MessageBox.Show("Name cannot exceed 80 characters.");
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(bodyType))
+            {
+                MessageBox.Show("Please select the Type.");
+                return false;
+            }
+            if (distanceAU < 0)
+            {
+                MessageBox.Show("Distance cannot be negative.");
+                return false;
+            }
+            if (gravity < 0)
+            {
+                MessageBox.Show("Gravity cannot be negative.");
+                return false;
+            }
+            if (atmosphere != null && atmosphere.Trim().Length > 150)
+            {
+                MessageBox.Show("Atmosphere cannot exceed 150 characters.");
+                return false;
+            }
+            return true;
+        }
+
+        // ---------- ADMIN DASHBOARD ----------
+        public DataTable GetUserSummary()
+        {
+            string query = "SELECT Role_Type, COUNT(*) AS Total_Users, " +
+                           "SUM(CASE WHEN Account_Status = 'Active' THEN 1 ELSE 0 END) AS Active_Users, " +
+                           "SUM(CASE WHEN Account_Status = 'Inactive' THEN 1 ELSE 0 END) AS Inactive_Users " +
+                           "FROM [SYSTEM_USER] GROUP BY Role_Type ORDER BY Role_Type";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetSystemActivity()
+        {
+            string query =
+                "SELECT 'Active user accounts' AS Metric, COUNT(*) AS Total FROM [SYSTEM_USER] WHERE Account_Status = 'Active' UNION ALL " +
+                "SELECT 'Astronauts available', COUNT(*) FROM ASTRONAUT WHERE Availability_Status = 'Available' UNION ALL " +
+                "SELECT 'Spacecraft active', COUNT(*) FROM SPACECRAFT WHERE Op_Status = 'Active' UNION ALL " +
+                "SELECT 'Launchpads available', COUNT(*) FROM LAUNCHPAD WHERE Avail_Status = 'Available' UNION ALL " +
+                "SELECT 'Missions in progress', COUNT(*) FROM MISSION WHERE Mission_Status = 'In Progress' UNION ALL " +
+                "SELECT 'Missions planned or scheduled', COUNT(*) FROM MISSION WHERE Mission_Status IN ('Planned', 'Scheduled') UNION ALL " +
+                "SELECT 'Shipments in transit', COUNT(*) FROM SUPPLY_MANIFEST WHERE Shipment_Status IN ('In Transit', 'Partially Received') UNION ALL " +
+                "SELECT 'Outposts operational', COUNT(*) FROM OUTPOST WHERE Op_Status = 'Operational' UNION ALL " +
+                "SELECT 'Outposts in emergency', COUNT(*) FROM OUTPOST WHERE Op_Status = 'Emergency' UNION ALL " +
+                "SELECT 'Active emergency protocols', COUNT(*) FROM APPLIES_TO WHERE Activation_Status = 'Active' UNION ALL " +
+                "SELECT 'Life-support alerts (all logs)', COUNT(*) FROM LIFE_SUPPORT_LOG WHERE Alert_Flag = 1";
+            return dbMan.ExecuteReader(query);
+        }
+        public DataTable GetRecentMissions()
+        {
+            string query = "SELECT TOP (10) Mission_Code, Mission_Name, Mission_Status, Planned_Launch, Spacecraft_Name, Planner_Name FROM vw_MissionReport ORDER BY Planned_Launch DESC";
+            return dbMan.ExecuteReader(query);
+        }
+
     }
 
 }
