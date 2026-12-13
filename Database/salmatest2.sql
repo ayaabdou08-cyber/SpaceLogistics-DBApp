@@ -1,7 +1,4 @@
-/* =====================================================================
-   MEMBER 2 - SMOKE TESTS. Run after SQLQuery1.sql + Member2_CrewFleet.sql.
-   Every block rolls back, so the data is left unchanged.
-   ===================================================================== */
+/* MEMBER 2 */
 USE SpaceLogisticsDB;
 GO
 

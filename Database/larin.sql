@@ -1,17 +1,8 @@
-/* =====================================================================
-  larin part
-     1) insert
-     2) views for the GUI dropdowns and the reports
-     3) trigger trg_Applies_StatusSync (emergency protocol <-> outpost status)
-   No stored procedures: the forms send parameterized SQL from the C# code.
-   Needs SQL Server 2016 SP1 or newer (CREATE OR ALTER).
-   ===================================================================== */
+/* larin part */
 USE SpaceLogisticsDB;
 GO
 
-/* ---------------------------------------------------------------------
-   1)complete insert
-   --------------------------------------------------------------------- */
+/* 1)complete insert */
 INSERT INTO OUTPOST (Outpost_Name, Facility_Type, Coordinates, Max_Capacity, Op_Status, Body_ID)
 SELECT v.n, v.f, v.c, v.m, v.s, b.Body_ID
 FROM (VALUES
@@ -59,9 +50,7 @@ WHERE NOT EXISTS (SELECT 1 FROM HARVESTED_RESOURCE x
                     AND x.Collection_Dt = CAST(v.d AS DATETIME));
 GO
 
-/* The existing trigger trg_LifeSupportLog_Alert sets Alert_Flag automatically.
-   Some readings below are outside the safe range on purpose (low O2, low water,
-   cold, high pressure, hot) so the alert reports have something to show. */
+
 INSERT INTO LIFE_SUPPORT_LOG (Outpost_ID, Log_Timestamp, O2_Level_Pct, Pressure_kPa, Temperature_C, Water_Liters)
 SELECT o.Outpost_ID, CAST(v.ts AS DATETIME), v.o2, v.pr, v.tc, v.w
 FROM (VALUES
@@ -114,8 +103,7 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM EMERGENCY_PROTOCOL x WHERE x.Protocol_Code = v.code);
 GO
 
-/* New assignments are Standby or Resolved, so the outposts keep their current status.
-   Activating a protocol later (in the app) is what triggers the status change. */
+
 INSERT INTO APPLIES_TO (Outpost_ID, Protocol_ID, Activation_Status)
 SELECT o.Outpost_ID, p.Protocol_ID, v.st
 FROM (VALUES
@@ -141,11 +129,7 @@ JOIN EMERGENCY_PROTOCOL p ON p.Protocol_Code = v.code
 WHERE NOT EXISTS (SELECT 1 FROM APPLIES_TO x WHERE x.Outpost_ID = o.Outpost_ID AND x.Protocol_ID = p.Protocol_ID);
 GO
 
-/* ---------------------------------------------------------------------
-   2) VIEWS  (names instead of IDs for the GUI; reports)
-   Already in SQLQuery1.sql and reused as they are:
-     vw_OutpostOverview, vw_ResourceAvailability, vw_LifeSupportSummary, vw_SupplyConsumption
-   --------------------------------------------------------------------- */
+/* 2) VIEWS */
 CREATE OR ALTER VIEW vw_OutpostList AS
 SELECT o.Outpost_ID, o.Outpost_Name, o.Facility_Type, o.Coordinates, o.Max_Capacity,
        o.Op_Status, o.Body_ID, cb.Body_Name
@@ -180,7 +164,7 @@ JOIN OUTPOST o ON o.Outpost_ID = r.Outpost_ID
 JOIN [SYSTEM_USER] u ON u.User_ID = r.Recorded_By;
 GO
 
-/* REPORT - resources by type over all outposts */
+
 CREATE OR ALTER VIEW vw_ResourceByType AS
 SELECT Resource_Type, Unit_Measure,
        COUNT(DISTINCT Outpost_ID) AS Outposts,
@@ -211,7 +195,7 @@ CREATE OR ALTER VIEW vw_LifeSupportAlerts AS
 SELECT * FROM vw_LifeSupportLogList WHERE Alert_Flag = 1;
 GO
 
-/* REPORT - latest life-support condition of every outpost */
+
 CREATE OR ALTER VIEW vw_LifeSupportLatest AS
 SELECT o.Outpost_ID, o.Outpost_Name, o.Op_Status,
        x.Log_Timestamp AS Last_Reading,
@@ -245,8 +229,6 @@ JOIN OUTPOST o ON o.Outpost_ID = a.Outpost_ID
 JOIN EMERGENCY_PROTOCOL p ON p.Protocol_ID = a.Protocol_ID;
 GO
 
-/* Cargo expected at each outpost: outpost -> mission -> manifest -> items
-   (CONTAINS is shared with Member 3: Required_Qty is theirs, Received_Qty is ours) */
 CREATE OR ALTER VIEW vw_IncomingCargo AS
 SELECT o.Outpost_ID, o.Outpost_Name, m.Mission_Code,
        sm.Manifest_ID, sm.Manifest_Code, sm.Shipment_Status,
@@ -259,12 +241,7 @@ JOIN MANIFEST_CONTAINS mc ON mc.Manifest_ID = sm.Manifest_ID
 JOIN CARGO_ITEM ci ON ci.Cargo_ID = mc.Cargo_ID;
 GO
 
-/* ---------------------------------------------------------------------
-   3) TRIGGER: protocol status drives the outpost status
-      - a protocol becomes Active  -> an Operational / Limited outpost goes to Emergency
-      - the last Active protocol is resolved or put back on Standby
-                                   -> an Emergency outpost goes back to Operational
-   --------------------------------------------------------------------- */
+/* 3) TRIGGER */
 CREATE OR ALTER TRIGGER trg_Applies_StatusSync
 ON APPLIES_TO
 AFTER INSERT, UPDATE

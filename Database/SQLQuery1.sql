@@ -11,11 +11,7 @@ GO
 USE SpaceLogisticsDB;
 GO
 
-/* =====================================================================
-   hana: SECURITY, ADMIN AND APP SHELL
-   Tables: [SYSTEM_USER], ADMIN, PLANNER, OUTPOST_OFFICER,
-           SPECIALIZATION, CELESTIAL_BODY
-   ===================================================================== */
+
 CREATE TABLE [SYSTEM_USER] (
     User_ID        INT IDENTITY(1,1) NOT NULL,
     Full_Name      NVARCHAR(100) NOT NULL,
@@ -75,7 +71,7 @@ CREATE TABLE CELESTIAL_BODY (
 );
 GO
 
-/* --- Member 1 Triggers: Disjoint & Consistent Role Enforcement --- */
+/*  Member 1 Triggers */
 CREATE TRIGGER trg_Disjoint_Admin
 ON ADMIN
 AFTER INSERT, UPDATE
@@ -145,7 +141,7 @@ BEGIN
 END;
 GO
 
-/* Prevent changing Role_Type in [SYSTEM_USER] if subtype row already exists */
+
 CREATE TRIGGER trg_SystemUser_RoleUpdateGuard
 ON [SYSTEM_USER]
 AFTER UPDATE
@@ -271,10 +267,7 @@ INSERT INTO CELESTIAL_BODY (Body_Name, Body_Type, Orbital_Dist_AU, Surface_Gravi
 ('Mercury',  'Planet',       0.3870, 3.700, 'Exosphere (Trace O2, Na, H2)');
 GO
 
-/* =====================================================================
-   MEMBER 2: CREW AND FLEET
-   Tables: ASTRONAUT, ASTRONAUT_QUALIFICATION, SPACECRAFT, LAUNCHPAD
-   ===================================================================== */
+/* MEMBER 2: CREW AND FLEET */
 CREATE TABLE ASTRONAUT (
     Astronaut_ID        INT IDENTITY(1,1) NOT NULL,
     Fname               NVARCHAR(50) NOT NULL,
@@ -360,7 +353,7 @@ FROM LAUNCHPAD
 GROUP BY Avail_Status;
 GO
 
-/* --- Member 2 Sample Data (20 Astronauts, Qualifications, 10 Spacecraft, 10 Launchpads) --- */
+/* Member 2 Sample Data  */
 INSERT INTO ASTRONAUT (Fname, Minit, Lname, DOB, Nationality, Years_Experience, Availability_Status, Spec_ID) VALUES
 (N'Amira',   'S',  N'Hassan',     '1984-03-12', 'Egyptian',    14, 'Available', 1),
 (N'James',   'R',  N'Whitfield',  '1982-07-21', 'American',    16, 'Available', 2),
@@ -420,11 +413,7 @@ INSERT INTO LAUNCHPAD (Pad_Name, Spaceport_Loc, Max_Payload_Cls, Avail_Status) V
 (N'Starbase Orbital Pad B', N'Boca Chica, USA',       'Super Heavy', 'Available');
 GO
 
-/* =====================================================================
-   MEMBER 4: OUTPOST OPERATIONS
-   Tables: OUTPOST, HARVESTED_RESOURCE, LIFE_SUPPORT_LOG,
-           EMERGENCY_PROTOCOL, APPLIES_TO
-   ===================================================================== */
+/* MEMBER 4: OUTPOST OPERATIONS */
 CREATE TABLE OUTPOST (
     Outpost_ID    INT IDENTITY(1,1) NOT NULL,
     Outpost_Name  NVARCHAR(100) NOT NULL,
@@ -510,7 +499,7 @@ CREATE TABLE APPLIES_TO (
 );
 GO
 
-/* --- Member 4 Trigger: Automatic Life Support Alert Flag --- */
+/* Member 4 Trigger */
 CREATE TRIGGER trg_LifeSupportLog_Alert
 ON LIFE_SUPPORT_LOG
 AFTER INSERT, UPDATE
@@ -598,7 +587,7 @@ INSERT INTO EMERGENCY_PROTOCOL (Protocol_Code, Hazard_Cat, Severity_Level, Respo
 ('EP-005', 'Thermal Control', 'High',     N'1. Confirm heater failure. 2. Switch to backup heating loop. 3. Consolidate crew.'),
 ('EP-006', 'Water Supply',    'High',     N'1. Confirm reserve below 500 L. 2. Start water rationing. 3. Request resupply.');
 
-/* Linked protocols across all outposts; Outpost 4 EP-005 set to Active due to 14.50C alert */
+
 INSERT INTO APPLIES_TO (Outpost_ID, Protocol_ID, Activation_Status) VALUES
 (1, 1, 'Standby'),
 (1, 2, 'Standby'),
@@ -610,11 +599,7 @@ INSERT INTO APPLIES_TO (Outpost_ID, Protocol_ID, Activation_Status) VALUES
 (6, 2, 'Standby');
 GO
 
-/* =====================================================================
-   MEMBER 3: MISSION PLANNING AND CARGO (+ Cross-Module Views/Triggers)
-   Tables: MISSION, ASSIGNED_TO, SUPPLY_MANIFEST, CARGO_ITEM,
-           MANIFEST_CONTAINS
-   ===================================================================== */
+/* MEMBER 3: MISSION PLANNING AND CARGO (+ Cross-Module Views/Triggers) */
 CREATE TABLE MISSION (
     Mission_ID     INT IDENTITY(1,1) NOT NULL,
     Mission_Code   VARCHAR(20) NOT NULL,
@@ -705,7 +690,7 @@ CREATE TABLE MANIFEST_CONTAINS (
 );
 GO
 
-/* --- Member 3 Trigger: Automatic Manifest Total Mass & Spacecraft Cargo Capacity Guard --- */
+/* Member 3 Triggers */
 CREATE TRIGGER trg_ManifestContains_Mass
 ON MANIFEST_CONTAINS
 AFTER INSERT, UPDATE, DELETE
@@ -727,7 +712,7 @@ BEGIN
         SELECT Manifest_ID FROM deleted
     );
 
-    /* Ensure total cargo across all manifests for a mission does not exceed Spacecraft Cargo_Cap_Kg */
+   
     IF EXISTS (
         SELECT 1
         FROM MISSION m
@@ -746,7 +731,7 @@ BEGIN
 END;
 GO
 
-/* --- Member 3 Trigger: Mission Asset Readiness Guard (Spacecraft & Launchpad) --- */
+
 CREATE TRIGGER trg_Mission_AssetReadiness
 ON MISSION
 AFTER INSERT, UPDATE
@@ -782,7 +767,7 @@ BEGIN
 END;
 GO
 
-/* --- Member 3 Trigger: Crew Availability, Conflict & Capacity Guard --- */
+
 CREATE TRIGGER trg_AssignedTo_Validate
 ON ASSIGNED_TO
 AFTER INSERT, UPDATE
@@ -790,7 +775,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    /* 1. Astronaut must be Available */
+   
     IF EXISTS (
         SELECT 1
         FROM inserted i
@@ -803,7 +788,7 @@ BEGIN
         RETURN;
     END
 
-    /* 2. Prevent assigning the same astronaut to multiple Scheduled or In Progress missions */
+   
     IF EXISTS (
         SELECT 1
         FROM inserted i
@@ -820,7 +805,7 @@ BEGIN
         RETURN;
     END
 
-    /* 3. Enforce Spacecraft Crew Capacity */
+   
     IF EXISTS (
         SELECT 1
         FROM MISSION m
@@ -840,7 +825,7 @@ BEGIN
 END;
 GO
 
-/* --- Member 2 Trigger: Spacecraft Status Guard --- */
+/* Member 2 Trigger */
 CREATE TRIGGER trg_Spacecraft_StatusGuard
 ON SPACECRAFT
 AFTER UPDATE
@@ -861,7 +846,7 @@ BEGIN
 END;
 GO
 
-/* --- Shared Views (Member 1 Dashboard, Member 3 Reports, Member 4 Supply Consumption) --- */
+
 CREATE VIEW vw_MissionsByStatus AS
 SELECT Mission_Status, COUNT(*) AS Mission_Count
 FROM MISSION
@@ -899,7 +884,7 @@ GROUP BY o.Outpost_ID, o.Outpost_Name, ci.Cargo_ID, ci.Item_Name, ci.Category
 HAVING SUM(mc.Required_Qty) > 0;
 GO
 
-/* --- Member 3 Sample Data --- */
+/* Member 3 Sample Data */
 INSERT INTO MISSION (
     Mission_Code, Mission_Name, Classification, Objective,
     Planned_Launch, Planned_Return, Actual_Launch, Mission_Status, Launch_Window,
@@ -912,18 +897,18 @@ INSERT INTO MISSION (
 ('MSN-005', N'Mars Resupply Beta',   'Resupply',         N'Deliver power equipment to Mars base',      '2026-09-12', '2027-03-01', '2026-09-12', 'In Progress', '18:00-21:00 UTC', 5, 5, 2, 1, 2),
 ('MSN-006', N'Titan Orbital Survey', 'Orbital',          N'Map Titan atmosphere composition',          '2026-10-05', '2027-05-15', '2026-10-06', 'In Progress', '00:00-03:00 UTC', 6, 6, 4, 2, NULL);
 
-/* Complete, realistic crew assignments with no double-booking on active missions */
+
 INSERT INTO ASSIGNED_TO (Astronaut_ID, Mission_ID, Mission_Role, Assignment_Date) VALUES
--- MSN-001 (Completed)
+
 (1,  1, 'Mission Commander',   '2026-02-08'),
 (2,  1, 'Pilot',               '2026-02-08'),
 (3,  1, 'Flight Engineer',     '2026-02-08'),
--- MSN-002 (Completed - full crew rotation)
+
 (1,  2, 'Mission Commander',   '2026-04-02'),
 (2,  2, 'Pilot',               '2026-04-02'),
 (4,  2, 'Medical Officer',     '2026-04-02'),
 (5,  2, 'Astrobiologist',      '2026-04-02'),
--- MSN-004 (In Progress - complete flight & surface crew)
+
 (13, 4, 'Mission Commander',   '2026-07-02'),
 (19, 4, 'Flight Engineer',     '2026-07-02'),
 (6,  4, 'Planetary Geologist', '2026-07-02'),
@@ -954,16 +939,13 @@ INSERT INTO MANIFEST_CONTAINS (Manifest_ID, Cargo_ID, Required_Qty, Received_Qty
 (5, 5, 12,  0);
 GO
 
-/* =====================================================================
-   SAMPLE VERIFICATION & REPORT QUERIES
-   ===================================================================== */
--- 1. Subquery with IN + LIKE (Member 3 Mission Search - now returns both MSN-001 & MSN-004)
+
 SELECT Mission_Code, Mission_Name, Mission_Status
 FROM MISSION
 WHERE Mission_Name LIKE N'%Lunar%'
   AND Planner_ID IN (SELECT User_ID FROM PLANNER WHERE Planning_Division LIKE '%Space%');
 
--- 2. Correlated subquery with NOT EXISTS (Member 2 / Member 3 Availability Check)
+
 SELECT a.Astronaut_ID, a.Fname, a.Lname
 FROM ASTRONAUT a
 WHERE a.Availability_Status = 'Available'
@@ -975,28 +957,16 @@ WHERE a.Availability_Status = 'Available'
         AND m.Mission_Status IN ('Scheduled', 'In Progress')
   );
 
--- 3. Ordering, grouping, and HAVING (Member 4 Supply Consumption Report)
+
 SELECT Outpost_ID, Outpost_Name, Item_Name, Total_Required_Qty, Total_Received_Qty
 FROM vw_SupplyConsumption
 ORDER BY Outpost_Name ASC, Item_Name DESC;
 GO
-/* =====================================================================
-   MEMBER 2 - CREW AND FLEET : additions on top of Database/SQLQuery1.sql
-   Run this file AFTER SQLQuery1.sql (or paste it at the end of that file).
-   It only ADDS things and can be run again safely:
-     1) sample-data top-up to 20 rows per major table
-     2) views for the GUI dropdowns and the reports
-     3) launchpad status guard trigger (twin of the existing spacecraft one)
-   No stored procedures: the forms send parameterized SQL from the C# code.
-   Needs SQL Server 2017 or newer (STRING_AGG).
-   ===================================================================== */
+/* MEMBER 2 - CREW AND FLEET */
 USE SpaceLogisticsDB;
 GO
 
-/* ---------------------------------------------------------------------
-   1) SAMPLE DATA TOP-UP  (spacecraft 10 -> 20, launchpads 10 -> 20,
-      qualifications 10 -> 24). Skips rows that already exist.
-   --------------------------------------------------------------------- */
+
 INSERT INTO SPACECRAFT (Spacecraft_Name, Model_Type, Crew_Capacity, Cargo_Cap_Kg, Op_Status)
 SELECT v.n, v.m, v.c, v.k, v.s
 FROM (VALUES
@@ -1054,17 +1024,13 @@ WHERE NOT EXISTS (SELECT 1 FROM ASTRONAUT_QUALIFICATION x
                   WHERE x.Astronaut_ID = a.Astronaut_ID AND x.Qualification = v.q);
 GO
 
-/* ---------------------------------------------------------------------
-   2) VIEWS  (names instead of IDs for the GUI; reports)
-   Already in SQLQuery1.sql and reused as they are:
-     vw_AstronautDetails, vw_AstronautRosterBySpec, vw_FleetStatusSummary
-   --------------------------------------------------------------------- */
+
 CREATE OR ALTER VIEW vw_SpecializationList AS
 SELECT Spec_ID, Spec_Title
 FROM SPECIALIZATION;
 GO
 
-/* Astronaut grid: one row per astronaut, qualifications joined into one text */
+
 CREATE OR ALTER VIEW vw_AstronautList AS
 SELECT a.Astronaut_ID,
        a.Fname + ISNULL(' ' + a.Minit + '.', '') + ' ' + a.Lname AS Full_Name,
@@ -1085,7 +1051,7 @@ FROM ASTRONAUT a
 JOIN SPECIALIZATION s ON s.Spec_ID = a.Spec_ID;
 GO
 
-/* Dropdown for Member 3's "assign crew" form: only astronauts who can fly */
+
 CREATE OR ALTER VIEW vw_AstronautPicker AS
 SELECT Astronaut_ID, Full_Name + ' - ' + Spec_Title AS Display_Name, Spec_ID, Years_Experience
 FROM vw_AstronautList
@@ -1102,7 +1068,7 @@ SELECT Pad_ID, Pad_Name, Spaceport_Loc, Max_Payload_Cls, Avail_Status
 FROM LAUNCHPAD;
 GO
 
-/* Dropdowns for Member 3's scheduling form */
+
 CREATE OR ALTER VIEW vw_SpacecraftPicker AS
 SELECT Spacecraft_ID,
        Spacecraft_Name + ' (' + Model_Type + ', crew ' + CAST(Crew_Capacity AS VARCHAR(5)) + ')' AS Display_Name,
@@ -1117,7 +1083,7 @@ FROM LAUNCHPAD
 WHERE Avail_Status = 'Available';
 GO
 
-/* REPORT 1a - roster, one row per astronaut, with mission load */
+
 CREATE OR ALTER VIEW vw_AstronautRoster AS
 SELECT a.Astronaut_ID, a.Full_Name, a.Spec_ID, a.Spec_Title, a.Years_Experience, a.Experience_Level,
        a.Nationality, a.Age, a.Availability_Status, a.Qualifications,
@@ -1131,8 +1097,7 @@ OUTER APPLY (SELECT COUNT(*) AS Total_Missions,
              WHERE t.Astronaut_ID = a.Astronaut_ID) l;
 GO
 
-/* REPORT 1b - roster by specialization AND experience band
-   (complements the existing vw_AstronautRosterBySpec, which has totals only) */
+
 CREATE OR ALTER VIEW vw_AstronautExperienceBands AS
 SELECT s.Spec_ID, s.Spec_Title,
        COUNT(a.Astronaut_ID)                                                AS Astronauts,
@@ -1147,7 +1112,7 @@ LEFT JOIN ASTRONAUT a ON a.Spec_ID = s.Spec_ID
 GROUP BY s.Spec_ID, s.Spec_Title;
 GO
 
-/* REPORT 2a - fleet status / utilization, one row per spacecraft */
+
 CREATE OR ALTER VIEW vw_FleetStatus AS
 SELECT sc.Spacecraft_ID, sc.Spacecraft_Name, sc.Model_Type, sc.Crew_Capacity, sc.Cargo_Cap_Kg, sc.Op_Status,
        x.Total_Missions,
@@ -1177,7 +1142,7 @@ OUTER APPLY (SELECT TOP (1) m.Mission_Code
              ORDER BY m.Planned_Launch) cur;
 GO
 
-/* REPORT 2b - launchpad status / utilization, one row per pad */
+
 CREATE OR ALTER VIEW vw_LaunchpadUtilization AS
 SELECT p.Pad_ID, p.Pad_Name, p.Spaceport_Loc, p.Max_Payload_Cls, p.Avail_Status,
        x.Total_Missions,
@@ -1201,11 +1166,7 @@ OUTER APPLY (SELECT COUNT(*) AS Total_Missions,
              WHERE m.Pad_ID = p.Pad_ID) x;
 GO
 
-/* ---------------------------------------------------------------------
-   3) TRIGGER: a launchpad cannot go to Under Maintenance / Decommissioned
-      while a Planned, Scheduled or In Progress mission uses it
-      (twin of the existing trg_Spacecraft_StatusGuard).
-   --------------------------------------------------------------------- */
+
 CREATE OR ALTER TRIGGER trg_Launchpad_StatusGuard
 ON LAUNCHPAD
 AFTER UPDATE
@@ -1232,19 +1193,8 @@ GO
 USE SpaceLogisticsDB;
 GO
 
-/* =====================================================================
-   SAMPLE DATA TOP-UP: every major table reaches at least 20 rows.
-   Plain INSERT statements only (no procedures, no loops).
-   Run this ONCE, after SQLQuery1.sql and larin.sql.
-   Tables brought to 20 or more rows:
-     Hana  : CELESTIAL_BODY
-     Aya   : MISSION, ASSIGNED_TO, SUPPLY_MANIFEST, CARGO_ITEM,
-             MANIFEST_CONTAINS
-   Larin's tables (outposts, resources, logs, protocols) are filled by larin.sql.
-   RUN ORDER: SQLQuery1.sql, then larin.sql, then this file.
-   ===================================================================== */
 
-/* ---------- Member 1 (Hana): Celestial bodies 8 -> 20 (Body_ID 9-20) ---------- */
+/* Member 1 (Hana) */
 INSERT INTO CELESTIAL_BODY (Body_Name, Body_Type, Orbital_Dist_AU, Surface_Gravity, Atmosphere) VALUES
 ('Callisto',  'Moon',         5.2040, 1.235, 'Very thin CO2'),
 ('Io',        'Moon',         5.2040, 1.796, 'Thin SO2'),
@@ -1260,10 +1210,7 @@ INSERT INTO CELESTIAL_BODY (Body_Name, Body_Type, Orbital_Dist_AU, Surface_Gravi
 ('Oberon',    'Moon',        19.2000, 0.346, 'None (Vacuum)');
 GO
 
-/* ---------- Member 3 (Aya): Missions 6 -> 20 (Mission_ID 7-20) ----------
-   7-12 Completed, 13-14 Cancelled, 15-16 Scheduled, 17-20 Planned.
-   Spacecraft and pads used by the In Progress missions (4, 5, 6) are not reused.
-   No spacecraft in Maintenance/Retired and no pad Under Maintenance is used. */
+/* Member 3 (Aya). */
 INSERT INTO MISSION (
     Mission_Code, Mission_Name, Classification, Objective,
     Planned_Launch, Planned_Return, Actual_Launch, Mission_Status, Launch_Window,
@@ -1285,71 +1232,69 @@ INSERT INTO MISSION (
 ('MSN-020', N'Kraken Mare Depot Relief',    'Crewed Transport', N'Bring relief crew to the Kraken Mare depot',     '2027-07-01', '2027-09-15', NULL,         'Planned',   '17:00-20:00 UTC', (SELECT Spacecraft_ID FROM SPACECRAFT WHERE Spacecraft_Name = N'Red Horizon'), (SELECT Pad_ID FROM LAUNCHPAD WHERE Pad_Name = N'Starbase Orbital Pad B'), (SELECT Body_ID FROM CELESTIAL_BODY WHERE Body_Name = 'Titan'), 19, (SELECT Outpost_ID FROM OUTPOST WHERE Outpost_Name = N'Kraken Mare Depot'));
 GO
 
-/* ---------- Member 3 (Aya): Crew assignments 11 -> 55 ----------
-   Only Available astronauts. No astronaut is on two Scheduled/In Progress
-   missions. Crew size never exceeds the spacecraft Crew_Capacity. */
+/* Member 3 (Aya) */
 INSERT INTO ASSIGNED_TO (Astronaut_ID, Mission_ID, Mission_Role, Assignment_Date) VALUES
--- MSN-005 (In Progress)
+
 ( 8,  5, 'Mission Commander',     '2026-08-10'),
 ( 9,  5, 'Pilot',                 '2026-08-10'),
 (10,  5, 'Payload Specialist',    '2026-08-10'),
--- MSN-006 (In Progress)
+
 ( 7,  6, 'Mission Commander',     '2026-09-02'),
 (12,  6, 'Pilot',                 '2026-09-02'),
 (15,  6, 'Atmospheric Scientist', '2026-09-02'),
 (17,  6, 'Flight Engineer',       '2026-09-02'),
--- MSN-007 (Completed)
+
 ( 5,  7, 'Mission Commander',     '2025-12-05'),
 (10,  7, 'Pilot',                 '2025-12-05'),
 (20,  7, 'Payload Specialist',    '2025-12-05'),
--- MSN-008 (Completed)
+
 (13,  8, 'Mission Commander',     '2026-01-10'),
 (11,  8, 'EVA Operations Lead',   '2026-01-10'),
 ( 6,  8, 'Planetary Geologist',   '2026-01-10'),
 ( 4,  8, 'Medical Officer',       '2026-01-10'),
--- MSN-009 (Completed)
+
 ( 2,  9, 'Pilot',                 '2026-01-25'),
 ( 3,  9, 'Flight Engineer',       '2026-01-25'),
--- MSN-010 (Completed)
+
 ( 9, 10, 'Mission Commander',     '2026-02-20'),
 ( 8, 10, 'Pilot',                 '2026-02-20'),
 (15, 10, 'Payload Specialist',    '2026-02-20'),
--- MSN-011 (Completed)
+
 ( 1, 11, 'Mission Commander',     '2026-03-12'),
 ( 6, 11, 'Planetary Geologist',   '2026-03-12'),
 (12, 11, 'Science Officer',       '2026-03-12'),
--- MSN-012 (Completed)
+
 ( 3, 12, 'Mission Commander',     '2026-04-15'),
 (17, 12, 'Navigation Officer',    '2026-04-15'),
 (19, 12, 'Flight Engineer',       '2026-04-15'),
--- MSN-015 (Scheduled)
+
 ( 1, 15, 'Mission Commander',     '2026-12-01'),
 ( 2, 15, 'Pilot',                 '2026-12-01'),
 ( 3, 15, 'Flight Engineer',       '2026-12-01'),
--- MSN-016 (Scheduled)
+
 ( 4, 16, 'Mission Commander',     '2026-12-05'),
 ( 5, 16, 'Pilot',                 '2026-12-05'),
 (20, 16, 'Payload Specialist',    '2026-12-05'),
--- MSN-017 (Planned)
+
 (13, 17, 'Mission Commander',     '2026-12-08'),
 (19, 17, 'Flight Engineer',       '2026-12-08'),
 ( 6, 17, 'Planetary Geologist',   '2026-12-08'),
--- MSN-018 (Planned)
+
 ( 7, 18, 'Mission Commander',     '2026-12-08'),
 (12, 18, 'Pilot',                 '2026-12-08'),
 (15, 18, 'Atmospheric Scientist', '2026-12-08'),
--- MSN-019 (Planned)
+
 ( 8, 19, 'Mission Commander',     '2026-12-09'),
 ( 9, 19, 'Pilot',                 '2026-12-09'),
 (10, 19, 'Payload Specialist',    '2026-12-09'),
 (17, 19, 'Navigation Officer',    '2026-12-09'),
--- MSN-020 (Planned)
+
 (11, 20, 'Mission Commander',     '2026-12-09'),
 ( 5, 20, 'Medical Officer',       '2026-12-09'),
 (20, 20, 'Flight Engineer',       '2026-12-09');
 GO
 
-/* ---------- Member 3 (Aya): Cargo items 6 -> 20 (Cargo_ID 7-20) ---------- */
+/* Member 3 (Aya) */
 INSERT INTO CARGO_ITEM (Item_Name, Category, Unit_Mass_Kg, Storage_Req) VALUES
 (N'Spare Space Suit',           'EVA',          35.00, 'Ambient'),
 (N'Hydroponic Seed Tray',       'Food',          4.50, 'Refrigerated'),
@@ -1367,7 +1312,7 @@ INSERT INTO CARGO_ITEM (Item_Name, Category, Unit_Mass_Kg, Storage_Req) VALUES
 (N'Emergency Ration Crate',     'Food',         15.00, 'Ambient');
 GO
 
-/* ---------- Member 3 (Aya): Supply manifests 6 -> 20 (Manifest_ID 7-20, one per new mission) ---------- */
+/* Member 3 (Aya) */
 INSERT INTO SUPPLY_MANIFEST (Manifest_Code, Issue_Date, Shipment_Status, Mission_ID) VALUES
 ('MF-007', '2025-12-20', 'Delivered',  7),
 ('MF-008', '2026-01-22', 'Delivered',  8),
@@ -1385,7 +1330,7 @@ INSERT INTO SUPPLY_MANIFEST (Manifest_Code, Issue_Date, Shipment_Status, Mission
 ('MF-020', '2026-12-10', 'Pending',   20);
 GO
 
-/* ---------- Member 3 (Aya): Manifest contents 6 -> 34 (the trigger fills Total_Mass_Kg) ---------- */
+/* Member 3 (Aya) */
 INSERT INTO MANIFEST_CONTAINS (Manifest_ID, Cargo_ID, Required_Qty, Received_Qty) VALUES
 ( 7, 10, 10, 10),
 ( 7,  3, 40, 40),
@@ -1417,7 +1362,7 @@ INSERT INTO MANIFEST_CONTAINS (Manifest_ID, Cargo_ID, Required_Qty, Received_Qty
 (20,  6, 12,  0);
 GO
 
-/* ---------- Row-count check: every line should show 20 or more ---------- */
+/* Row-count check */
 SELECT 'CELESTIAL_BODY' AS Tbl, COUNT(*) AS Total FROM CELESTIAL_BODY UNION ALL
 SELECT 'ASTRONAUT',               COUNT(*) FROM ASTRONAUT UNION ALL
 SELECT 'ASTRONAUT_QUALIFICATION', COUNT(*) FROM ASTRONAUT_QUALIFICATION UNION ALL
